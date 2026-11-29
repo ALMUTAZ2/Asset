@@ -1,35 +1,112 @@
-name: Move AssetJazan from Dropbox to OneDrive
+
+name: AssetFlow Dropbox to OneDrive
 
 on:
   workflow_dispatch:
+
   schedule:
-    - cron: "0 */12 * * *"
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assetflow-transfer
+  cancel-in-progress: false
 
 jobs:
-  move-assetjazan:
+  transfer:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
+
     steps:
-      - name: Install rclone
+      # 1. Install latest stable Rclone
+      - name: Install Rclone
+        shell: bash
         run: |
+          set -euo pipefail
           curl -fsSL https://rclone.org/install.sh | sudo bash
           rclone version
 
-      - name: Create rclone.conf from Secret
+      # 2. Restore encrypted configuration
+      - name: Restore Rclone Config
         env:
           RCLONE_CONF_CONTENT: ${{ secrets.RCLONE_CONF_CONTENT }}
+        shell: bash
         run: |
-          mkdir -p ~/.config/rclone
-          printf "%s\n" "$RCLONE_CONF_CONTENT" > ~/.config/rclone/rclone.conf
-          chmod 600 ~/.config/rclone/rclone.conf
+          set -euo pipefail
 
-      - name: Move dropbox:/esf to onedrive:/Asset Flow
+          if [ -z "$RCLONE_CONF_CONTENT" ]; then
+            echo "::error::RCLONE_CONF_CONTENT secret is missing"
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.config/rclone"
+
+          printf '%s\n' "$RCLONE_CONF_CONTENT" \
+            > "$HOME/.config/rclone/rclone.conf"
+
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+
+      # 3. Test Dropbox authentication
+      - name: Test Dropbox
+        shell: bash
         run: |
-          SRC="dropbox:/esf"
-          DST="onedrive:/Asset Flow"
-          rclone mkdir "$DST"
-          rclone move "$SRC" "$DST" \
+          set -euo pipefail
+          rclone lsd dropbox: \
+            --contimeout 30s \
+            --timeout 2m
+
+      # 4. Test OneDrive authentication
+      - name: Test OneDrive
+        shell: bash
+        run: |
+          set -euo pipefail
+          rclone lsd onedrive: \
+            --contimeout 30s \
+            --timeout 2m
+
+      # 5. Ensure destination exists
+      - name: Create Destination Folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          rclone mkdir "onedrive:/Asset Flow"
+
+      # 6. Copy files safely
+      - name: Transfer AssetFlow Files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          rclone copy "dropbox:/esf" "onedrive:/Asset Flow" \
             --create-empty-src-dirs \
             --transfers 4 \
             --checkers 8 \
-            --retries 3 \
-            --log-level INFO
+            --retries 5 \
+            --low-level-retries 10 \
+            --retries-sleep 10s \
+            --contimeout 60s \
+            --timeout 5m \
+            --stats 30s \
+            --stats-one-line \
+            --log-level INFO \
+            --log-file "$RUNNER_TEMP/assetflow-rclone.log"
+
+      # 7. Upload transfer log
+      - name: Save Transfer Log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assetflow-transfer-log
+          path: ${{ runner.temp }}/assetflow-rclone.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # 8. Report failures
+      - name: Report Failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error::AssetFlow transfer failed."
+          echo "::error::Check authentication, permissions and transfer logs."
