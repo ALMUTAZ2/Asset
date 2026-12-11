@@ -88,7 +88,7 @@ export const MODALS_MARKUP = `
         <input type="hidden" id="imId" />
         <div>
           <label class="block font-bold mb-1 text-se-dark-blue">رقم أمر العمل *</label>
-          <input type="text" id="im_wo" required class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 px-3 font-mono font-bold" dir="ltr" />
+          <input type="text" id="im_wo" required inputmode="numeric" pattern="[0-9]+" oninput="this.value=this.value.replace(/[^0-9]/g,'')" class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 px-3 font-mono font-bold" dir="ltr" />
         </div>
         <div>
           <label class="block font-bold mb-1 text-se-dark-blue">المقاول *</label>

@@ -147,7 +147,7 @@ async function main(): Promise<void> {
 
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '50mb' }));
+  app.use(express.json({ limit: '700mb' }));
 
   const httpServer = http.createServer(app);
   let shutdownTimer: NodeJS.Timeout | null = null;

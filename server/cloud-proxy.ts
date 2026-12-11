@@ -223,6 +223,28 @@ export function createCloudRouter(): Router {
     }
   });
 
+  router.post('/prepare-upload', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cfg = readServerConfig();
+    if (!cfg.cloudToken) {
+      res.status(400).json({ error: 'لم يتم إعداد مفتاح الأرشفة السحابية.' });
+      return;
+    }
+    const dirSegments = Array.isArray(req.body?.dirSegments) ? req.body.dirSegments : [];
+    const apiBase = normalizeBase(cfg.cloudApiBase);
+    try {
+      const folderId = await ensureRemoteFolderPath(apiBase, cfg.cloudToken, dirSegments);
+      res.json({
+        ok: true,
+        uploadUrl: `${apiBase}/files`,
+        folderId,
+        token: cfg.cloudToken,
+      });
+    } catch (err: any) {
+      res.status(502).json({ error: err?.message || 'تعذر تجهيز مسار الرفع السحابي' });
+    }
+  });
+
   router.post('/upload', async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const cfg = readServerConfig();

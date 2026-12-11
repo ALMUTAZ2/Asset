@@ -573,7 +573,7 @@ export const CONTRACTOR_VIEW_MARKUP = `
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">رقم أمر العمل *</label>
-                <input type="text" id="cf_wo" required oninput="checkDuplicateWo(this.value)" placeholder="مثال: 422073943"
+                <input type="text" id="cf_wo" required inputmode="numeric" pattern="[0-9]+" oninput="this.value=this.value.replace(/[^0-9]/g,'');checkDuplicateWo(this.value)" placeholder="مثال: 422073943"
                   class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-se-mid-blue py-2.5 px-3.5 text-sm font-mono font-bold outline-none" dir="ltr" />
               </div>
               <div>

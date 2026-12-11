@@ -1564,6 +1564,11 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     if (!currentSession) return;
     const editId = $<HTMLInputElement>('cEditId')?.value || '';
     const wo = ($<HTMLInputElement>('cf_wo')?.value || '').trim();
+    if (!/^\d+$/.test(wo)) {
+      showToast('رقم أمر العمل يجب أن يحتوي على أرقام فقط', 'error');
+      $<HTMLInputElement>('cf_wo')?.focus();
+      return;
+    }
     const duplicateWo = appState.invoices.find(
       (i) => i.wo.trim().toLowerCase() === wo.toLowerCase() && i.id !== editId
     );
@@ -2193,6 +2198,11 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const id = $<HTMLInputElement>('imId')?.value || '';
     const existing = id ? appState.invoices.find((i) => i.id === id) : null;
     const wo = ($<HTMLInputElement>('im_wo')?.value || '').trim();
+    if (!/^\d+$/.test(wo)) {
+      showToast('رقم أمر العمل يجب أن يحتوي على أرقام فقط', 'error');
+      $<HTMLInputElement>('im_wo')?.focus();
+      return;
+    }
     const duplicateWo = appState.invoices.find(
       (i) => i.wo.trim().toLowerCase() === wo.toLowerCase() && i.id !== (existing ? existing.id : '')
     );

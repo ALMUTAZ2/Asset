@@ -166,11 +166,68 @@ export async function fjTestConnection(cfg?: Partial<FilejumpConfig>): Promise<F
   }
 }
 
+async function directUploadLargeFile(params: {
+  fileName: string;
+  dirSegments: string[];
+  blob: Blob;
+}): Promise<FilejumpUploadResult> {
+  const prepRes = await fetchLocalWithRetry(
+    '/api/cloud/prepare-upload',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dirSegments: params.dirSegments }),
+    },
+    2,
+    30000
+  );
+  const prep = await parseJsonSafe(prepRes);
+  if (!prepRes.ok || !prep?.uploadUrl || !prep?.token) {
+    throw new Error(prep?.error || `تعذر تجهيز الرفع المباشر (HTTP ${prepRes.status})`);
+  }
+
+  const form = new FormData();
+  form.append('file', params.blob, params.fileName);
+  if (prep.folderId != null) form.append('folder_id', String(prep.folderId));
+
+  const upRes = await fetchLocalWithRetry(
+    String(prep.uploadUrl),
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${prep.token}`,
+      },
+      body: form,
+    },
+    2,
+    180000
+  );
+  const data = await parseJsonSafe(upRes);
+  if (!upRes.ok) {
+    throw new Error(data?.message || `فشل رفع الملف (HTTP ${upRes.status})`);
+  }
+  const file = data?.data ?? data?.fileEntry ?? data;
+  return {
+    id: file?.id,
+    name: file?.name ?? params.fileName,
+    url: file?.url ?? '',
+    mimeType: file?.mime_type ?? params.blob.type ?? '',
+    size: file?.size ?? params.blob.size ?? 0,
+    path: `fj:${file?.id}`,
+  };
+}
+
 export async function cloudUploadViaServer(params: {
   fileName: string;
   dirSegments: string[];
   blob: Blob;
 }): Promise<FilejumpUploadResult> {
+  // Vercel serverless functions enforce a 4.5 MB body limit; use direct upload for >3 MB payloads
+  if (params.blob.size > 3 * 1024 * 1024) {
+    return directUploadLargeFile(params);
+  }
+
   const dataBase64 = await blobToBase64(params.blob);
   const res = await fetchLocalWithRetry(
     '/api/cloud/upload',
@@ -187,6 +244,9 @@ export async function cloudUploadViaServer(params: {
     3,
     65000
   );
+  if (res.status === 413) {
+    return directUploadLargeFile(params);
+  }
   const data = await parseJsonSafe(res);
   if (!res.ok || !data?.success) {
     throw new Error(data?.error || `فشل رفع الملف عبر الخادم المحلي (HTTP ${res.status})`);
