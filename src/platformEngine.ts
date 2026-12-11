@@ -1198,11 +1198,21 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       return;
     }
 
+    const CONTRACTOR_EDIT_DELAY_MS = 5 * 60 * 1000;
+    const getEditWaitMs = (inv: InvoiceRecord) => {
+      if (inv.status !== 'قيد المراجعة') return 0;
+      const submittedMs = Date.parse(inv.updatedAt || '');
+      if (!Number.isFinite(submittedMs)) return 0;
+      return Math.max(0, CONTRACTOR_EDIT_DELAY_MS - (Date.now() - submittedMs));
+    };
+
     tbody.innerHTML = list
       .map((inv) => {
         const photos = inv.photos || [];
         const canResubmit =
           inv.status === 'مرفوض' || inv.status === 'ملاحظات معلقة' || inv.status === 'قيد المراجعة';
+        const waitMs = canResubmit ? getEditWaitMs(inv) : 0;
+        const waitMins = Math.ceil(waitMs / 60000);
         return `
           <tr class="hover:bg-slate-50/80 transition">
             <td class="py-3 px-3 font-mono font-extrabold text-se-dark-blue whitespace-nowrap" dir="ltr">${escapeHtml(inv.wo)}</td>
@@ -1233,7 +1243,9 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
             <td class="py-3 px-3 text-center whitespace-nowrap">
               ${
                 canResubmit
-                  ? `
+                  ? waitMs > 0
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-bold" title="يتاح التعديل بعد 5 دقائق من تقديم الفاتورة">يتاح بعد ${waitMins} د</span>`
+                    : `
                 <button onclick="editContractorInvoice('${escapeHtml(inv.id)}')" class="px-3 py-1.5 rounded-lg bg-se-mid-blue/20 hover:bg-se-mid-blue/200 text-se-blue hover:text-white text-xs font-bold transition">
                   ${inv.status === 'مرفوض' || inv.status === 'ملاحظات معلقة' ? 'تعديل وإعادة إرسال' : 'تعديل'}
                 </button>
@@ -1259,6 +1271,14 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     if (!currentSession) return;
     const inv = appState.invoices.find((i) => i.id === id && i.contractor === currentSession!.name);
     if (!inv) return;
+    if (inv.status === 'قيد المراجعة') {
+      const submittedMs = Date.parse(inv.updatedAt || '');
+      const waitMs = Number.isFinite(submittedMs) ? Math.max(0, 5 * 60 * 1000 - (Date.now() - submittedMs)) : 0;
+      if (waitMs > 0) {
+        showToast(`يتاح تعديل الفاتورة بعد ${Math.ceil(waitMs / 60000)} دقيقة من وقت التقديم`, 'warning');
+        return;
+      }
+    }
 
     const setVal = (elId: string, val: string) => {
       const el = $<HTMLInputElement | HTMLSelectElement>(elId);
