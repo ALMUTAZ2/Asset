@@ -244,7 +244,7 @@ export const LOGIN_VIEW_MARKUP = `
                 <div class="text-[10px] text-slate-300 font-semibold mt-0.5">دقة التوثيق</div>
               </div>
               <div class="rounded-2xl bg-white/[0.05] border border-white/10 p-3 text-center backdrop-blur-md">
-                <div class="text-base font-black text-[#32C2FF] font-mono">SLA</div>
+                <div class="text-sm sm:text-base font-black text-[#32C2FF]">سرعة الإنجاز</div>
                 <div class="text-[10px] text-slate-300 font-semibold mt-0.5">تتبع فوري</div>
               </div>
               <div class="rounded-2xl bg-white/[0.05] border border-white/10 p-3 text-center backdrop-blur-md">
