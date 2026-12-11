@@ -1198,6 +1198,22 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       return;
     }
 
+    const describeAttachment = (photos: InvoicePhoto[]) => {
+      const pdfCount = photos.filter(
+        (p) =>
+          p.name?.toLowerCase().endsWith('.pdf') ||
+          p.dataUrl?.startsWith('data:application/pdf') ||
+          p.oneDrivePath?.toLowerCase().endsWith('.pdf')
+      ).length;
+      if (pdfCount === photos.length) {
+        return { icon: 'file-text', label: photos.length === 1 ? 'ملف PDF' : `${photos.length} ملف PDF`, isPdf: true };
+      }
+      if (pdfCount === 0) {
+        return { icon: 'image', label: photos.length === 1 ? 'صورة' : `${photos.length} صور`, isPdf: false };
+      }
+      return { icon: 'paperclip', label: `${photos.length} مرفقات`, isPdf: false };
+    };
+
     const CONTRACTOR_EDIT_WINDOW_MS = 5 * 60 * 1000;
     const isEditWindowExpired = (inv: InvoiceRecord) => {
       if (inv.status !== 'قيد المراجعة') return false;
@@ -1226,13 +1242,16 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
             <td class="py-3 px-3 whitespace-nowrap">
               ${
                 photos.length
-                  ? `
-                <button onclick="openInvoicePhotosLightbox('${escapeHtml(inv.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-se-light-blue/20 hover:bg-se-light-blue/30 text-se-mid-blue text-xs font-bold">
-                  <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                  <span>${photos.length} صورة</span>
+                  ? (() => {
+                      const att = describeAttachment(photos);
+                      return `
+                <button onclick="openInvoicePhotosLightbox('${escapeHtml(inv.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${att.isPdf ? 'bg-rose-50 hover:bg-rose-100 text-rose-700' : 'bg-se-light-blue/20 hover:bg-se-light-blue/30 text-se-mid-blue'} text-xs font-bold">
+                  <i data-lucide="${att.icon}" class="w-3.5 h-3.5"></i>
+                  <span>${att.label}</span>
                 </button>
-              `
-                  : '<span class="text-xs text-slate-400">بدون صور</span>'
+              `;
+                    })()
+                  : '<span class="text-xs text-slate-400">بدون مرفقات</span>'
               }
             </td>
             <td class="py-3 px-3">
@@ -1879,7 +1898,31 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
               <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${sla.badgeClass}">${escapeHtml(sla.category)}</span>
             </td>
             <td class="py-3 px-2.5 whitespace-nowrap">
-              ${photosCount ? `<button onclick="openReviewModal('${escapeHtml(inv.id)}')" class="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 text-[11px] font-bold">${photosCount} صور</button>` : '<span class="text-slate-400 text-[11px]">—</span>'}
+              ${
+                photosCount
+                  ? (() => {
+                      const photos = inv.photos || [];
+                      const pdfCount = photos.filter(
+                        (p) =>
+                          p.name?.toLowerCase().endsWith('.pdf') ||
+                          p.dataUrl?.startsWith('data:application/pdf') ||
+                          p.oneDrivePath?.toLowerCase().endsWith('.pdf')
+                      ).length;
+                      const isPdfOnly = pdfCount === photos.length;
+                      const label = isPdfOnly
+                        ? photosCount === 1
+                          ? 'ملف PDF'
+                          : `${photosCount} ملف PDF`
+                        : pdfCount === 0
+                          ? photosCount === 1
+                            ? 'صورة'
+                            : `${photosCount} صور`
+                          : `${photosCount} مرفقات`;
+                      const cls = isPdfOnly ? 'bg-rose-50 text-rose-700' : 'bg-sky-50 text-sky-700';
+                      return `<button onclick="openReviewModal('${escapeHtml(inv.id)}')" class="px-2 py-1 rounded-lg ${cls} text-[11px] font-bold">${label}</button>`;
+                    })()
+                  : '<span class="text-slate-400 text-[11px]">—</span>'
+              }
             </td>
             <td class="py-3 px-2 w-[135px] max-w-[135px] text-center">
               <div>${statusBadgeHtml(inv.status)}</div>
