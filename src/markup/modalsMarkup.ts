@@ -22,7 +22,7 @@ export const MODALS_MARKUP = `
         <div>
           <h4 class="text-xs font-extrabold text-se-dark-blue mb-2 flex items-center gap-1.5">
             <i data-lucide="images" class="w-4 h-4 text-se-mid-blue"></i>
-            الصور المرفقة ومسار Dropbox
+            الملفات المرفقة ومسار الأرشفة السحابية
           </h4>
           <div id="rmPhotosGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
         </div>
@@ -108,7 +108,11 @@ export const MODALS_MARKUP = `
         </div>
         <div>
           <label class="block font-bold mb-1 text-se-dark-blue">وصف العمل *</label>
-          <input type="text" id="im_workDesc" list="workDescList" required class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 px-3 font-semibold" />
+          <div class="flex gap-1.5">
+            <input type="text" id="im_workDesc" list="workDescList" required class="flex-1 rounded-xl border border-slate-300 bg-slate-50 py-2 px-3 font-semibold" />
+            <button type="button" onclick="promptAddCatalogItem('workDesc', 'im_workDesc')" title="إضافة وصف عمل جديد للقائمة"
+              class="px-3 py-2 rounded-xl bg-se-mid-blue/10 hover:bg-se-mid-blue text-se-mid-blue hover:text-white border border-se-mid-blue/30 text-xs font-extrabold whitespace-nowrap transition">+ إضافة</button>
+          </div>
         </div>
         <div>
           <label class="block font-bold mb-1 text-se-dark-blue">نوع المعدة *</label>
@@ -139,35 +143,63 @@ export const MODALS_MARKUP = `
           <label class="block font-bold mb-1 text-se-dark-blue">ملاحظة</label>
           <input type="text" id="im_note" class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 px-3" />
         </div>
+
+        <!-- Optional Single PDF Upload -->
+        <div class="sm:col-span-2 border-2 border-dashed border-slate-300 hover:border-se-mid-blue rounded-2xl p-4 bg-slate-50/70 transition">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h4 class="text-xs font-extrabold text-se-dark-blue">إرفاق ملف الأعمال والفاتورة (اختياري - PDF)</h4>
+              <p class="text-[11px] text-slate-500">يُسمح برفع ملف PDF واحد فقط لكل أمر عمل بحد أقصى 500 ميجابايت.</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="text-[11px] font-bold text-slate-600">تصنيف الملف:</label>
+              <select id="im_photoStageSelect" class="rounded-lg border border-slate-300 bg-white py-1 px-2 text-[11px] font-bold outline-none">
+                <option value="الفاتورة وصور التنفيذ قبل وبعد التنفيذ">الفاتورة وصور التنفيذ قبل وبعد التنفيذ</option>
+              </select>
+            </div>
+          </div>
+          <label for="im_pdfInput" class="flex flex-col items-center justify-center py-4 px-3 bg-white rounded-xl border border-slate-200 cursor-pointer hover:bg-se-light-blue/10 transition text-center">
+            <i data-lucide="cloud-upload" class="w-6 h-6 text-se-mid-blue mb-1"></i>
+            <span class="text-xs font-bold text-se-dark-blue">اضغط لاختيار ملف PDF واحد فقط (اختياري)</span>
+            <span class="text-[11px] text-slate-400 mt-0.5">الحد الأقصى 500 ميجابايت — لاستبدال الملف احذفه أولاً ثم أعد الرفع</span>
+            <input type="file" id="im_pdfInput" accept=".pdf,application/pdf" class="hidden" onchange="handleStaffPdfSelection(event)" />
+          </label>
+          <div id="imPendingPdfGrid" class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
         <div class="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-100">
           <button type="button" onclick="closeModal('invoiceModal')" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-700">إلغاء</button>
-          <button type="submit" class="px-6 py-2.5 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white font-extrabold">حفظ الفاتورة</button>
+          <button type="submit" id="imSubmitBtn" class="px-6 py-2.5 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white font-extrabold">حفظ الفاتورة</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ==================== MODAL 3: PHOTO LIGHTBOX ==================== -->
-  <div id="lightboxModal" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-4" onclick="closeModal('lightboxModal')">
-    <div class="max-w-4xl w-full bg-se-extra-dark-blue rounded-2xl overflow-hidden shadow-2xl border border-white/10" onclick="event.stopPropagation()">
-      <div class="px-5 py-3 bg-se-dark-blue text-white flex items-center justify-between">
-        <div>
-          <div id="lbTitle" class="text-sm font-bold">معاينة الصورة</div>
-          <div id="lbPath" class="text-[11px] text-se-light-blue font-mono" dir="ltr"></div>
+  <!-- ==================== MODAL 3: FULLSCREEN ATTACHMENT & PDF PREVIEW ==================== -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-[70] bg-black/90 flex flex-col w-screen h-screen" onclick="closeModal('lightboxModal')">
+    <div class="w-full h-full flex flex-col bg-se-extra-dark-blue overflow-hidden" onclick="event.stopPropagation()">
+      <div class="px-5 py-3 bg-se-dark-blue text-white flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
+        <div class="min-w-0">
+          <div id="lbTitle" class="text-sm font-extrabold truncate">معاينة المرفق</div>
+          <div id="lbPath" class="text-[11px] text-se-light-blue font-mono truncate" dir="ltr"></div>
         </div>
-        <button onclick="closeModal('lightboxModal')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="lbDownloadBtn" href="#" download class="px-4 py-2 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white text-xs font-extrabold flex items-center gap-1.5 shadow transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>تحميل الملف</span>
+          </a>
+          <button onclick="closeModal('lightboxModal')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+            <span>إغلاق</span>
+          </button>
+        </div>
       </div>
-      <div class="p-6 flex flex-col items-center justify-center bg-black/40 max-h-[75vh] overflow-auto gap-4">
-        <img id="lbImage" src="" alt="صورة مرفقة" class="max-h-[68vh] rounded-xl object-contain" />
+      <div class="flex-1 w-full h-full p-2 sm:p-4 flex flex-col items-center justify-center bg-black/50 overflow-hidden">
+        <img id="lbImage" src="" alt="صورة مرفقة" class="max-w-full max-h-full rounded-xl object-contain" />
+        <iframe id="lbPdfFrame" class="hidden w-full h-full rounded-xl bg-white border-0 shadow-2xl" title="معاينة ملف PDF"></iframe>
         <div id="lbDocView" class="hidden flex flex-col items-center justify-center text-white text-center p-6 space-y-3">
           <i data-lucide="file-text" class="w-16 h-16 text-se-light-blue"></i>
           <p id="lbDocName" class="text-sm font-bold"></p>
-          <a id="lbDownloadBtn" href="#" download class="px-5 py-2.5 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white text-xs font-extrabold flex items-center gap-2 shadow transition">
-            <i data-lucide="download" class="w-4 h-4"></i>
-            <span>تنزيل الملف المرفق</span>
-          </a>
         </div>
       </div>
     </div>
@@ -260,6 +292,21 @@ export const MODALS_MARKUP = `
         </div>
       </div>
       <div id="printPreviewBody" class="p-6 overflow-y-auto flex-1 bg-white text-right" dir="rtl"></div>
+    </div>
+  </div>
+  <!-- ==================== INVOICE SUBMITTING OVERLAY ==================== -->
+  <div id="invoiceSubmittingModal" class="hidden fixed inset-0 z-[125] bg-se-extra-dark-blue/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-7 shadow-2xl border border-slate-200 text-center space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-[#0080FF] to-[#0027B9] text-white flex items-center justify-center shadow-lg shadow-[#0080FF]/30">
+        <i data-lucide="send" class="w-7 h-7 animate-pulse"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h3 id="submittingModalTitle" class="text-base font-black text-se-dark-blue">جاري تقديم الفاتورة لقسم استلام الأصول</h3>
+        <p id="submittingModalSub" class="text-xs text-slate-500 font-semibold">يرجى الانتظار لحظات حتى يكتمل التقديم...</p>
+      </div>
+      <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+        <div class="h-full w-2/3 bg-gradient-to-r from-[#0080FF] via-[#32C2FF] to-[#00FF86] rounded-full animate-pulse"></div>
+      </div>
     </div>
   </div>
 `;

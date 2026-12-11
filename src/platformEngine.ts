@@ -1,5 +1,13 @@
+import * as XLSX from 'xlsx';
 import { onAuthStateChanged, signInWithCustomToken, signOut } from 'firebase/auth';
 import { auth } from './firebase';
+import {
+  cloudGetStatus,
+  cloudSaveConfig,
+  cloudUploadViaServer,
+  FILEJUMP_DEFAULT_API_BASE,
+  fjTestConnection,
+} from './filejump';
 import {
   type AuditLogRecord,
   type ContractorRecord,
@@ -25,6 +33,7 @@ import {
   fsUpdateContractorPin,
   fsUpdateInvoicePhotos,
   fsUpdateInvoiceReview,
+  fsUpdateStaffPassword,
   fsUpdateStaffRole,
   sanitizeId,
   subscribeAllCollections,
@@ -54,8 +63,6 @@ import {
   todayISO,
 } from './engine/dashboardAndExport';
 
-const LOCAL_DROPBOX_TOKEN_KEY = 'sec_dropbox_token_v1';
-
 interface AppState {
   invoices: InvoiceRecord[];
   contractors: ContractorRecord[];
@@ -65,28 +72,18 @@ interface AppState {
   oneDrive: OneDriveCloudSettings & { accessToken: string; appSecret: string; refreshToken: string; tokenExpiresAt: number };
 }
 
-function getLocalDropboxToken(): string {
-  try {
-    return localStorage.getItem(LOCAL_DROPBOX_TOKEN_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-function setLocalDropboxToken(token: string): void {
-  try {
-    if (token) localStorage.setItem(LOCAL_DROPBOX_TOKEN_KEY, token);
-    else localStorage.removeItem(LOCAL_DROPBOX_TOKEN_KEY);
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 const LOCAL_DROPBOX_CONFIG_KEY = 'sec_dropbox_full_config_v2';
 
 function saveLocalDropboxConfig(cfg: Partial<DropboxCloudSettings>): void {
   try {
-    localStorage.setItem(LOCAL_DROPBOX_CONFIG_KEY, JSON.stringify(cfg));
+    localStorage.setItem(
+      LOCAL_DROPBOX_CONFIG_KEY,
+      JSON.stringify({
+        baseFolder: cfg.baseFolder || '',
+        connectedUser: cfg.connectedUser || '',
+        updatedAt: cfg.updatedAt || '',
+      })
+    );
   } catch {}
 }
 
@@ -101,17 +98,20 @@ function loadLocalDropboxConfig(): Partial<DropboxCloudSettings> | null {
 
 export function initPlatformEngine(onFatalError?: (err: Error) => void): () => void {
   const localSavedConfig = loadLocalDropboxConfig();
+  // Secrets (API tokens) are stored strictly on the local server, never in the browser.
   const dropboxConfig = {
-    clientId: localSavedConfig?.clientId || 's64g90otw4sob9j',
-    appSecret: localSavedConfig?.appSecret || '',
-    refreshToken: localSavedConfig?.refreshToken || '',
-    accessToken: localSavedConfig?.accessToken || getLocalDropboxToken(),
-    tokenExpiresAt: Number(localSavedConfig?.tokenExpiresAt || 0),
+    clientId: '',
+    appSecret: '',
+    refreshToken: '',
+    accessToken: '',
+    tokenExpiresAt: 0,
     tenantId: 'dropbox',
-    baseFolder: localSavedConfig?.baseFolder || '/Apps/Invoice Tracker – Asset Receiving',
+    baseFolder: localSavedConfig?.baseFolder || 'Asset',
     connectedUser: localSavedConfig?.connectedUser || '',
     updatedAt: localSavedConfig?.updatedAt || '',
   };
+  let hasServerCloudToken = false;
+  let serverCloudTokenHint = '';
 
   const appState: AppState = {
     invoices: buildSeedInvoices(),
@@ -201,8 +201,11 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     if (opts.withInput) setTimeout(() => inp.focus(), 80);
   }
 
+  let activeLightboxBlobUrl: string | null = null;
+
   function openLightbox(src: string, title?: string, path?: string, fileName?: string): void {
     const img = $<HTMLImageElement>('lbImage');
+    const pdfFrame = $<HTMLIFrameElement>('lbPdfFrame');
     const docView = $('lbDocView');
     const docName = $('lbDocName');
     const downloadBtn = $<HTMLAnchorElement>('lbDownloadBtn');
@@ -210,23 +213,117 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const lbPath = $('lbPath');
     const modal = $('lightboxModal');
 
+    if (activeLightboxBlobUrl) {
+      try {
+        URL.revokeObjectURL(activeLightboxBlobUrl);
+      } catch {
+        // ignore
+      }
+      activeLightboxBlobUrl = null;
+    }
+
     if (lbTitle) lbTitle.textContent = title || 'معاينة المرفق';
     if (lbPath) lbPath.textContent = path || '';
+    const resolvedName = fileName || path?.split('/').pop() || 'attachment';
 
-    if (src.startsWith('data:image/')) {
+    const cloudMatch = String(path || '').trim().match(/^fj:(\d+)$/);
+    const cloudId = cloudMatch ? cloudMatch[1] : '';
+    const effectiveSrc = src || (cloudId ? `/api/cloud/stream/${encodeURIComponent(cloudId)}` : '');
+    const effectiveDownload = src
+      ? src
+      : cloudId
+        ? `/api/cloud/stream/${encodeURIComponent(cloudId)}?download=1&name=${encodeURIComponent(
+            resolvedName.toLowerCase().endsWith('.pdf') ? resolvedName : `${resolvedName}.pdf`
+          )}`
+        : '';
+
+    const isImage = effectiveSrc.startsWith('data:image/');
+    const isPdf =
+      Boolean(effectiveSrc) &&
+      (effectiveSrc.startsWith('data:application/pdf') ||
+        resolvedName.toLowerCase().endsWith('.pdf') ||
+        effectiveSrc.toLowerCase().includes('.pdf') ||
+        Boolean(cloudId));
+
+    if (!effectiveSrc) {
       if (img) {
-        img.src = src;
+        img.src = '';
+        img.classList.add('hidden');
+      }
+      if (pdfFrame) {
+        pdfFrame.src = 'about:blank';
+        pdfFrame.classList.add('hidden');
+      }
+      if (docView) docView.classList.remove('hidden');
+      if (docName) docName.textContent = `${resolvedName} — الملف غير متوفر للمعاينة`;
+      if (downloadBtn) {
+        downloadBtn.href = '#';
+        downloadBtn.classList.add('pointer-events-none', 'opacity-50');
+      }
+    } else if (isImage) {
+      if (img) {
+        img.src = effectiveSrc;
         img.classList.remove('hidden');
       }
+      if (pdfFrame) {
+        pdfFrame.src = 'about:blank';
+        pdfFrame.classList.add('hidden');
+      }
       if (docView) docView.classList.add('hidden');
+      if (downloadBtn) {
+        downloadBtn.classList.remove('pointer-events-none', 'opacity-50');
+        downloadBtn.href = effectiveSrc;
+        downloadBtn.setAttribute('download', resolvedName);
+      }
+    } else if (isPdf) {
+      if (img) {
+        img.src = '';
+        img.classList.add('hidden');
+      }
+      if (docView) docView.classList.add('hidden');
+
+      let previewUrl = effectiveSrc;
+      let dlUrl = effectiveDownload || effectiveSrc;
+      if (effectiveSrc.startsWith('data:application/pdf')) {
+        try {
+          const base64Part = effectiveSrc.split(',')[1] || '';
+          const bin = atob(base64Part);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const blob = new Blob([bytes], { type: 'application/pdf' });
+          previewUrl = URL.createObjectURL(blob);
+          dlUrl = previewUrl;
+          activeLightboxBlobUrl = previewUrl;
+        } catch {
+          previewUrl = effectiveSrc;
+        }
+      }
+
+      if (pdfFrame) {
+        pdfFrame.src = previewUrl;
+        pdfFrame.classList.remove('hidden');
+      }
+      if (downloadBtn) {
+        downloadBtn.classList.remove('pointer-events-none', 'opacity-50');
+        downloadBtn.href = dlUrl;
+        downloadBtn.setAttribute('download', resolvedName.toLowerCase().endsWith('.pdf') ? resolvedName : `${resolvedName}.pdf`);
+      }
     } else {
       if (img) {
         img.src = '';
         img.classList.add('hidden');
       }
+      if (pdfFrame) {
+        pdfFrame.src = 'about:blank';
+        pdfFrame.classList.add('hidden');
+      }
       if (docView) docView.classList.remove('hidden');
-      if (docName) docName.textContent = fileName || path?.split('/').pop() || 'مستند مرفق';
-      if (downloadBtn) downloadBtn.href = src;
+      if (docName) docName.textContent = resolvedName;
+      if (downloadBtn) {
+        downloadBtn.classList.remove('pointer-events-none', 'opacity-50');
+        downloadBtn.href = effectiveDownload || effectiveSrc;
+        downloadBtn.setAttribute('download', resolvedName);
+      }
     }
 
     if (modal) modal.classList.remove('hidden');
@@ -234,15 +331,29 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
   }
 
   // ==================== AUDIT LOG (FIRESTORE) ====================
-  function logAudit(action: string, details: string): void {
-    if (!currentSession || currentSession.type !== 'staff') return;
-    const userLabel = `${currentSession.name} (${currentSession.role})`;
+  function logAudit(
+    action: string,
+    details: string,
+    opts?: { failed?: boolean; reason?: string; userOverride?: string }
+  ): void {
+    const userLabel =
+      opts?.userOverride ||
+      (currentSession
+        ? currentSession.type === 'staff'
+          ? `${currentSession.name} (${currentSession.role})`
+          : `${currentSession.name} (مقاول)`
+        : '');
+    if (!userLabel) return;
+    const finalDetails =
+      opts?.failed && !details.startsWith('[فشل:')
+        ? `[فشل: ${opts.reason || details}] ${details}`
+        : details;
     const entry: AuditLogRecord = {
       id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       time: formatNow(),
       user: userLabel,
       action,
-      details,
+      details: finalDetails,
       createdAtMs: Date.now(),
     };
     appState.auditLog.unshift(entry);
@@ -260,52 +371,206 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     showToast,
   });
 
-  // ==================== SHARED SELECTS ====================
+  // ==================== SHARED SELECTS & DYNAMIC CATALOG ====================
+  const CUSTOM_CATALOG_KEY = 'se_custom_catalog_v1';
+  type CatalogKey = 'contractor' | 'consultant' | 'workType' | 'workDesc' | 'equipType';
+  interface CustomCatalogStore {
+    consultants: string[];
+    workTypes: string[];
+    equipTypes: string[];
+    workDescs: string[];
+  }
+
+  function loadCustomCatalog(): CustomCatalogStore {
+    try {
+      const raw = localStorage.getItem(CUSTOM_CATALOG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<CustomCatalogStore>;
+        return {
+          consultants: Array.isArray(parsed.consultants) ? parsed.consultants : [],
+          workTypes: Array.isArray(parsed.workTypes) ? parsed.workTypes : [],
+          equipTypes: Array.isArray(parsed.equipTypes) ? parsed.equipTypes : [],
+          workDescs: Array.isArray(parsed.workDescs) ? parsed.workDescs : [],
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return { consultants: [], workTypes: [], equipTypes: [], workDescs: [] };
+  }
+
+  function saveCustomCatalog(store: CustomCatalogStore): void {
+    try {
+      localStorage.setItem(CUSTOM_CATALOG_KEY, JSON.stringify(store));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function mergeUnique(base: string[], ...extras: string[][]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    [base, ...extras].forEach((arr) => {
+      arr.forEach((v) => {
+        const clean = String(v || '').trim();
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          out.push(clean);
+        }
+      });
+    });
+    return out;
+  }
+
+  function getMergedCatalog() {
+    const custom = loadCustomCatalog();
+    const invConsultants = appState.invoices.map((i) => i.consultant);
+    const invWorkTypes = appState.invoices.map((i) => i.workType);
+    const invEquipTypes = appState.invoices.map((i) => i.equipType);
+    const invWorkDescs = appState.invoices.map((i) => i.workDesc);
+    const invOffices = appState.invoices.map((i) => i.office);
+    return {
+      consultants: mergeUnique(CONSULTANTS, custom.consultants, invConsultants),
+      workTypes: mergeUnique(WORK_TYPES, custom.workTypes, invWorkTypes),
+      equipTypes: mergeUnique(EQUIP_TYPES, custom.equipTypes, invEquipTypes),
+      workDescs: mergeUnique(WORK_DESCS, custom.workDescs, invWorkDescs),
+      offices: mergeUnique(OFFICES, invOffices),
+    };
+  }
+
+  async function promptAddCatalogItem(key: CatalogKey, targetId: string): Promise<void> {
+    const labels: Record<CatalogKey, string> = {
+      contractor: 'اسم المقاول الجديد',
+      consultant: 'اسم الاستشاري الجديد',
+      workType: 'نوع العمل الجديد',
+      workDesc: 'وصف العمل الجديد',
+      equipType: 'نوع المعدة الجديد',
+    };
+    const el = $<HTMLSelectElement | HTMLInputElement>(targetId);
+    const prevVal = el?.dataset.prevVal || '';
+    const raw = window.prompt(`أدخل ${labels[key]}:`);
+    const val = (raw || '').trim();
+    if (!val) {
+      if (el && el.tagName === 'SELECT') el.value = prevVal || (el as HTMLSelectElement).options[0]?.value || '';
+      return;
+    }
+
+    if (key === 'contractor') {
+      const exists = appState.contractors.find((c) => c.name.trim() === val);
+      if (!exists) {
+        const newCtr: ContractorRecord = {
+          id: `ctr_${Date.now()}`,
+          name: val,
+          pin: '1234',
+          active: true,
+          updatedAt: new Date().toISOString(),
+        };
+        appState.contractors.push(newCtr);
+        try {
+          await fsCreateContractor(newCtr, '1234');
+          logAudit('إضافة مقاول', `إضافة المقاول من القائمة: ${val}`);
+          showToast(`تمت إضافة المقاول "${val}" وحفظه في قاعدة البيانات (PIN الافتراضي: 1234)`, 'success');
+        } catch {
+          showToast('تعذر حفظ المقاول في قاعدة البيانات', 'error');
+        }
+      }
+      refreshDynamicContractorSelects();
+      if (el) {
+        el.value = val;
+        el.dataset.prevVal = val;
+      }
+      return;
+    }
+
+    const store = loadCustomCatalog();
+    if (key === 'consultant' && !store.consultants.includes(val)) store.consultants.push(val);
+    if (key === 'workType' && !store.workTypes.includes(val)) store.workTypes.push(val);
+    if (key === 'equipType' && !store.equipTypes.includes(val)) store.equipTypes.push(val);
+    if (key === 'workDesc' && !store.workDescs.includes(val)) store.workDescs.push(val);
+    saveCustomCatalog(store);
+    populateStaticSelects();
+    if (el) {
+      el.value = val;
+      el.dataset.prevVal = val;
+    }
+    showToast(`تمت إضافة "${val}" وحفظها في القائمة ✓`, 'success');
+  }
+
   function populateStaticSelects(): void {
-    const fill = (id: string, items: string[], firstOpt: string | null = null) => {
-      const el = $(id);
+    const cat = getMergedCatalog();
+    const fill = (
+      id: string,
+      items: string[],
+      firstOpt: string | null = null,
+      addKey: CatalogKey | null = null
+    ) => {
+      const el = $<HTMLSelectElement>(id);
       if (!el) return;
+      const prev = el.value && el.value !== '__ADD_NEW__' ? el.value : '';
       el.innerHTML =
         (firstOpt ? `<option value="">${firstOpt}</option>` : '') +
-        items.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        items.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('') +
+        (addKey ? `<option value="__ADD_NEW__">+ إضافة جديد...</option>` : '');
+      if (prev && items.includes(prev)) el.value = prev;
+      el.dataset.prevVal = el.value;
+      if (addKey) {
+        el.onchange = () => {
+          if (el.value === '__ADD_NEW__') {
+            void promptAddCatalogItem(addKey, id);
+          } else {
+            el.dataset.prevVal = el.value;
+          }
+        };
+      }
     };
 
-    fill('cf_consultant', CONSULTANTS);
-    fill('cf_workType', WORK_TYPES);
-    fill('cf_equipType', EQUIP_TYPES);
-    fill('cf_office', OFFICES);
+    fill('cf_consultant', cat.consultants, null, 'consultant');
+    fill('cf_workType', cat.workTypes, null, 'workType');
+    fill('cf_equipType', cat.equipTypes, null, 'equipType');
+    fill('cf_office', cat.offices);
 
-    fill('im_consultant', CONSULTANTS);
-    fill('im_workType', WORK_TYPES);
-    fill('im_equipType', EQUIP_TYPES);
-    fill('im_office', OFFICES);
+    fill('im_consultant', cat.consultants, null, 'consultant');
+    fill('im_workType', cat.workTypes, null, 'workType');
+    fill('im_equipType', cat.equipTypes, null, 'equipType');
+    fill('im_office', cat.offices);
 
-    fill('dashOfficeFilter', OFFICES, 'كل المكاتب');
-    fill('dashWorkTypeFilter', WORK_TYPES, 'كل أنواع الأعمال');
-    fill('dashConsultantFilter', CONSULTANTS, 'كل الاستشاريين');
+    fill('dashOfficeFilter', cat.offices, 'كل المكاتب');
+    fill('dashWorkTypeFilter', cat.workTypes, 'كل أنواع الأعمال');
+    fill('dashConsultantFilter', cat.consultants, 'كل الاستشاريين');
 
-    fill('invFilterOffice', OFFICES, 'كل المكاتب');
-    fill('invFilterWorkType', WORK_TYPES, 'كل أنواع الأعمال');
+    fill('invFilterOffice', cat.offices, 'كل المكاتب');
+    fill('invFilterWorkType', cat.workTypes, 'كل أنواع الأعمال');
 
     const dl = $('workDescList');
     if (dl) {
-      dl.innerHTML = WORK_DESCS.map((d) => `<option value="${escapeHtml(d)}"></option>`).join('');
+      dl.innerHTML = cat.workDescs.map((d) => `<option value="${escapeHtml(d)}"></option>`).join('');
     }
     refreshDynamicContractorSelects();
   }
 
   function refreshDynamicContractorSelects(): void {
     const names = appState.contractors.map((c) => c.name);
-    const fill = (id: string, firstOpt: string | null = null) => {
+    const fill = (id: string, firstOpt: string | null = null, allowAdd = false) => {
       const el = $<HTMLSelectElement>(id);
       if (!el) return;
-      const prev = el.value;
+      const prev = el.value && el.value !== '__ADD_NEW__' ? el.value : '';
       el.innerHTML =
         (firstOpt ? `<option value="">${firstOpt}</option>` : '') +
-        names.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        names.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('') +
+        (allowAdd ? `<option value="__ADD_NEW__">+ إضافة مقاول جديد...</option>` : '');
       if (prev) el.value = prev;
+      el.dataset.prevVal = el.value;
+      if (allowAdd) {
+        el.onchange = () => {
+          if (el.value === '__ADD_NEW__') {
+            void promptAddCatalogItem('contractor', id);
+          } else {
+            el.dataset.prevVal = el.value;
+          }
+        };
+      }
     };
-    fill('im_contractor');
+    fill('im_contractor', null, true);
     fill('invFilterContractor', 'كل المقاولين');
     fill('dashContractorFilter', 'كل المقاولين');
   }
@@ -612,11 +877,21 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       const found = remoteUser || seedUser;
 
       if (!found) {
+        logAudit('تسجيل دخول موظف', `الرقم الوظيفي: ${user || 'غير مدخل'}`, {
+          failed: true,
+          reason: 'الرقم الوظيفي غير موجود',
+          userOverride: `محاولة دخول (${user || 'مجهول'})`,
+        });
         throw new Error('الرقم الوظيفي أو كلمة المرور غير صحيحة.');
       }
 
       const isPasswordValid = await verifyStaffPassword(found, pass, seedUser);
       if (!isPasswordValid) {
+        logAudit('تسجيل دخول موظف', `الرقم الوظيفي: ${user}`, {
+          failed: true,
+          reason: 'كلمة المرور غير صحيحة',
+          userOverride: `${found.name || user} (${user})`,
+        });
         throw new Error('الرقم الوظيفي أو كلمة المرور غير صحيحة.');
       }
 
@@ -782,6 +1057,8 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     refreshLucideIcons();
   }
 
+  let activeContractorKpiKey: string | null = null;
+
   function renderContractorKPIs(): void {
     if (!currentSession) return;
     const mine = appState.invoices.filter((i) => i.contractor === currentSession!.name);
@@ -792,11 +1069,11 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const rate = total ? Math.round((approved / total) * 100) : 0;
 
     const cards = [
-      { label: 'إجمالي فواتيري', val: total, icon: 'file-text', cls: 'bg-se-navy-50 text-se-dark-blue' },
-      { label: 'المعتمدة', val: approved, icon: 'check-circle-2', cls: 'bg-se-tertiary-green/20 text-se-tertiary-green' },
-      { label: 'قيد المراجعة', val: pending, icon: 'clock', cls: 'bg-se-light-blue/20 text-se-mid-blue' },
-      { label: 'مرفوضة / ملاحظات', val: flagged, icon: 'alert-circle', cls: 'bg-se-tertiary-red/20 text-se-tertiary-red' },
-      { label: 'نسبة الاعتماد', val: rate + '%', icon: 'trending-up', cls: 'bg-se-mid-blue/20 text-se-mid-blue' },
+      { key: 'total', label: 'إجمالي فواتيري', val: total, icon: 'file-text', cls: 'bg-se-navy-50 text-se-dark-blue' },
+      { key: 'approved', label: 'المعتمدة', val: approved, icon: 'check-circle-2', cls: 'bg-se-tertiary-green/20 text-se-tertiary-green' },
+      { key: 'pending', label: 'قيد المراجعة', val: pending, icon: 'clock', cls: 'bg-se-light-blue/20 text-se-mid-blue' },
+      { key: 'flagged', label: 'مرفوضة / ملاحظات', val: flagged, icon: 'alert-circle', cls: 'bg-se-tertiary-red/20 text-se-tertiary-red' },
+      { key: 'rate', label: 'نسبة الاعتماد', val: rate + '%', icon: 'trending-up', cls: 'bg-se-mid-blue/20 text-se-mid-blue' },
     ];
 
     const grid = $('contractorKpiGrid');
@@ -804,7 +1081,8 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       grid.innerHTML = cards
         .map(
           (c) => `
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between gap-3">
+        <div onclick="selectContractorKpiCard('${c.key}')" title="اضغط لعرض التفاصيل"
+          class="bg-white rounded-2xl p-4 shadow-sm border ${activeContractorKpiKey === c.key ? 'border-se-mid-blue ring-2 ring-se-mid-blue/25' : 'border-slate-200'} flex items-center justify-between gap-3 cursor-pointer hover:border-se-mid-blue/60 transition">
           <div>
             <p class="text-xs font-bold text-slate-500">${c.label}</p>
             <p class="text-2xl font-black text-se-dark-blue mt-1">${c.val}</p>
@@ -817,7 +1095,86 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
         )
         .join('');
     }
+    if (activeContractorKpiKey) {
+      renderContractorKpiDrilldown(activeContractorKpiKey);
+    }
     refreshLucideIcons();
+  }
+
+  function selectContractorKpiCard(key: string): void {
+    if (activeContractorKpiKey === key) {
+      closeContractorKpiDrilldown();
+      return;
+    }
+    activeContractorKpiKey = key;
+    renderContractorKPIs();
+    $('contractorKpiDrilldown')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function closeContractorKpiDrilldown(): void {
+    activeContractorKpiKey = null;
+    $('contractorKpiDrilldown')?.classList.add('hidden');
+    renderContractorKPIs();
+  }
+
+  function renderContractorKpiDrilldown(key: string): void {
+    if (!currentSession) return;
+    const panel = $('contractorKpiDrilldown');
+    const titleEl = $('contractorDrilldownTitle');
+    const subEl = $('contractorDrilldownSub');
+    const bodyEl = $('contractorDrilldownBody');
+    if (!panel || !bodyEl) return;
+
+    const mine = appState.invoices.filter((i) => i.contractor === currentSession!.name);
+    let rows = mine;
+    let title = 'تفاصيل إجمالي فواتيري';
+    let sub = `إجمالي ${mine.length} فاتورة`;
+
+    if (key === 'approved') {
+      rows = mine.filter((i) => i.status === 'معتمد');
+      title = 'تفاصيل الفواتير المعتمدة';
+      sub = `عدد الفواتير المعتمدة: ${rows.length} من أصل ${mine.length}`;
+    } else if (key === 'pending') {
+      rows = mine.filter((i) => i.status === 'قيد المراجعة');
+      title = 'تفاصيل الفواتير قيد المراجعة';
+      sub = `عدد الفواتير قيد المراجعة: ${rows.length} من أصل ${mine.length}`;
+    } else if (key === 'flagged') {
+      rows = mine.filter((i) => i.status === 'مرفوض' || i.status === 'ملاحظات معلقة');
+      title = 'تفاصيل الفواتير المرفوضة أو ذات الملاحظات';
+      sub = `عدد الفواتير التي تحتاج إجراء: ${rows.length}`;
+    } else if (key === 'rate') {
+      const approvedCount = mine.filter((i) => i.status === 'معتمد').length;
+      const rate = mine.length ? Math.round((approvedCount / mine.length) * 100) : 0;
+      rows = mine.filter((i) => i.status === 'معتمد');
+      title = `تفاصيل نسبة الاعتماد (${rate}%)`;
+      sub = `تم اعتماد ${approvedCount} فاتورة من أصل ${mine.length} فاتورة`;
+    }
+
+    if (titleEl) titleEl.textContent = title;
+    if (subEl) subEl.textContent = sub;
+
+    if (!rows.length) {
+      bodyEl.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">لا توجد فواتير ضمن هذا التصنيف حالياً.</td></tr>`;
+    } else {
+      bodyEl.innerHTML = rows
+        .map(
+          (inv) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-mono font-extrabold text-se-dark-blue whitespace-nowrap">${escapeHtml(inv.wo)}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">${escapeHtml(inv.invoiceDate || '-')}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg bg-se-navy-50 text-se-blue font-bold">${escapeHtml(inv.workType)}</span></td>
+          <td class="py-2.5 px-3 font-semibold text-slate-700">${escapeHtml(inv.workDesc)}</td>
+          <td class="py-2.5 px-3 font-semibold whitespace-nowrap">${escapeHtml(inv.office)}</td>
+          <td class="py-2.5 px-3">
+            ${statusBadgeHtml(inv.status)}
+            ${inv.note ? `<div class="text-[11px] text-slate-500 mt-1">${escapeHtml(inv.note)}</div>` : ''}
+          </td>
+        </tr>
+      `
+        )
+        .join('');
+    }
+    panel.classList.remove('hidden');
   }
 
   function renderContractorTable(): void {
@@ -895,7 +1252,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const inv = appState.invoices.find((i) => i.id === invId);
     if (!inv || !inv.photos || !inv.photos.length) return;
     const p = inv.photos[0];
-    openLightbox(p.dataUrl, `أمر عمل ${inv.wo} — ${p.stage || 'صورة مرفقة'}`, p.oneDrivePath);
+    openLightbox(p.dataUrl, `أمر عمل ${inv.wo} — ${p.stage || 'مرفق'}`, p.oneDrivePath, p.name);
   }
 
   function editContractorInvoice(id: string): void {
@@ -1037,42 +1394,47 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const files = Array.from(input.files || []);
     if (!files.length || !currentSession) return;
 
-    const stage = $<HTMLSelectElement>('photoStageSelect')?.value || 'قبل التنفيذ';
-    const wo = ($<HTMLInputElement>('cf_wo')?.value || '').trim() || 'NEW_WO';
-    const remainingSlots = Math.max(0, 8 - pendingPhotos.length);
-    if (remainingSlots === 0) {
-      showToast('الحد الأقصى للمرفقات لكل فاتورة هو 8 ملفات', 'warning');
+    if (pendingPhotos.length >= 1) {
+      showToast('يُسمح برفع ملف PDF واحد فقط لكل أمر عمل. احذف الملف الحالي أولاً لإعادة الرفع.', 'warning');
       input.value = '';
       return;
     }
 
-    const toProcess = files.slice(0, remainingSlots);
-    let processed = 0;
-    for (const file of toProcess) {
-      try {
-        let dataUrl = '';
-        const isImage = file.type.startsWith('image/');
-        if (isImage) {
-          dataUrl = await compressImageFile(file);
-        } else {
-          dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = (ev) => resolve(String(ev.target?.result || ''));
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-          });
-        }
-        const safeName = `${Date.now()}_${file.name.replace(/[^\w.\-\u0600-\u06FF]/g, '_')}`;
-        const oneDrivePath = `${appState.dropbox.baseFolder}/${currentSession.name}/${wo}/${safeName}`;
-        pendingPhotos.push({ name: safeName, stage, dataUrl, oneDrivePath, synced: false });
-        processed++;
-      } catch {
-        showToast('تعذر معالجة أحد الملفات المختارة', 'error');
-      }
+    const file = files[0];
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      showToast('يُسمح برفع ملفات بصيغة PDF فقط', 'error');
+      input.value = '';
+      return;
     }
-    input.value = '';
-    renderPendingPhotos();
-    if (processed) showToast(`تم تجهيز وإرفاق ${processed} ملف بنجاح`, 'success');
+
+    const MAX_PDF_BYTES = 500 * 1024 * 1024;
+    if (file.size > MAX_PDF_BYTES) {
+      showToast('حجم الملف يتجاوز الحد الأقصى المسموح به (500 ميجابايت)', 'error');
+      input.value = '';
+      return;
+    }
+
+    const stage = $<HTMLSelectElement>('photoStageSelect')?.value || 'الفاتورة وصور التنفيذ قبل وبعد التنفيذ';
+    const wo = ($<HTMLInputElement>('cf_wo')?.value || '').trim() || 'NEW_WO';
+
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(String(ev.target?.result || ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const safeName = `${Date.now()}_${file.name.replace(/[^\w.\-\u0600-\u06FF]/g, '_')}`;
+      const oneDrivePath = `${appState.dropbox.baseFolder}/${currentSession.name}/${wo}/${safeName}`;
+      pendingPhotos.push({ name: safeName, stage, dataUrl, oneDrivePath, synced: false });
+      renderPendingPhotos();
+      showToast('تم تجهيز وإرفاق ملف PDF بنجاح', 'success');
+    } catch {
+      showToast('تعذر معالجة ملف PDF المختار', 'error');
+    } finally {
+      input.value = '';
+    }
   }
 
   function renderPendingPhotos(): void {
@@ -1097,15 +1459,93 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
         }
         <div class="p-2 text-[11px]">
           <div class="font-bold text-se-dark-blue truncate">${escapeHtml(p.stage)}</div>
-          <div class="text-[10px] ${p.synced ? 'text-se-tertiary-green' : 'text-blue-600'} font-bold truncate">
-            ${p.synced ? 'مرفوع على Dropbox ✓' : 'جاهز للمزامنة مع Dropbox'}
-          </div>
         </div>
         <button type="button" onclick="removePendingPhoto(${idx})" class="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shadow">✕</button>
       </div>
     `;
       })
       .join('');
+  }
+
+  function exportContractorExcel(): void {
+    if (!currentSession) return;
+    const q = ($<HTMLInputElement>('contractorTableSearch')?.value || '').trim().toLowerCase();
+    const st = $<HTMLSelectElement>('contractorStatusFilter')?.value || '';
+
+    const mineAll = appState.invoices.filter((inv) => inv.contractor === currentSession!.name);
+    const list = mineAll.filter((inv) => {
+      if (st && inv.status !== st) return false;
+      if (q && !`${inv.wo} ${inv.funcLoc} ${inv.workDesc} ${inv.office} ${inv.note}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+
+    if (!list.length) {
+      showToast('لا توجد فواتير مطابقة للتصدير', 'warning');
+      return;
+    }
+
+    const rows = list.map((inv, idx) => ({
+      'م': idx + 1,
+      'رقم أمر العمل': inv.wo,
+      'الاستشاري': inv.consultant || '-',
+      'تاريخ الفاتورة': inv.invoiceDate || '-',
+      'نوع العمل': inv.workType || '-',
+      'وصف العمل': inv.workDesc || '-',
+      'نوع المعدة': inv.equipType || '-',
+      'الموقع الوظيفي': inv.funcLoc || '-',
+      'المكتب': inv.office || '-',
+      'تاريخ التسليم للأصول': inv.deliveryDate || '-',
+      'الحالة': inv.status,
+      'الملاحظات': inv.note || '-',
+    }));
+
+    const approved = mineAll.filter((i) => i.status === 'معتمد').length;
+    const pending = mineAll.filter((i) => i.status === 'قيد المراجعة').length;
+    const flagged = mineAll.filter((i) => i.status === 'مرفوض' || i.status === 'ملاحظات معلقة').length;
+    const rate = mineAll.length ? Math.round((approved / mineAll.length) * 100) : 0;
+
+    const summaryRows = [
+      { 'البند': 'اسم المقاول', 'القيمة': currentSession.name },
+      { 'البند': 'إجمالي الفواتير', 'القيمة': mineAll.length },
+      { 'البند': 'الفواتير المعتمدة', 'القيمة': approved },
+      { 'البند': 'قيد المراجعة', 'القيمة': pending },
+      { 'البند': 'مرفوضة / ملاحظات معلقة', 'القيمة': flagged },
+      { 'البند': 'نسبة الاعتماد', 'القيمة': `${rate}%` },
+      { 'البند': 'عدد السجلات المصدّرة', 'القيمة': list.length },
+      { 'البند': 'تاريخ التصدير', 'القيمة': new Date().toLocaleDateString('ar-SA') },
+    ];
+
+    const wb = XLSX.utils.book_new();
+    const wsInvoices = XLSX.utils.json_to_sheet(rows);
+    wsInvoices['!cols'] = [
+      { wch: 6 },
+      { wch: 16 },
+      { wch: 18 },
+      { wch: 14 },
+      { wch: 16 },
+      { wch: 32 },
+      { wch: 16 },
+      { wch: 18 },
+      { wch: 14 },
+      { wch: 18 },
+      { wch: 16 },
+      { wch: 28 },
+    ];
+    wsInvoices['!views'] = [{ rightToLeft: true }];
+
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    wsSummary['!cols'] = [{ wch: 26 }, { wch: 34 }];
+    wsSummary['!views'] = [{ rightToLeft: true }];
+
+    XLSX.utils.book_append_sheet(wb, wsInvoices, 'سجل الفواتير');
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'ملخص المقاول');
+
+    const safeName = currentSession.name.replace(/[^\w\u0600-\u06FF-]+/g, '_');
+    const fileName = `سجل_فواتير_${safeName}_${todayISO()}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    showToast('تم تصدير ملف الإكسل المنسق بنجاح ✓', 'success');
   }
 
   function openPendingPhotoLightbox(idx: number): void {
@@ -1124,6 +1564,14 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     if (!currentSession) return;
     const editId = $<HTMLInputElement>('cEditId')?.value || '';
     const wo = ($<HTMLInputElement>('cf_wo')?.value || '').trim();
+    const duplicateWo = appState.invoices.find(
+      (i) => i.wo.trim().toLowerCase() === wo.toLowerCase() && i.id !== editId
+    );
+    if (duplicateWo) {
+      showToast(`رقم أمر العمل (${wo}) مسجل مسبقاً، لا يمكن تكراره`, 'error');
+      $<HTMLInputElement>('cf_wo')?.focus();
+      return;
+    }
 
     const checklist: InvoiceChecklist = {};
     document.querySelectorAll<HTMLInputElement>('.cf-check').forEach((cb) => {
@@ -1131,12 +1579,30 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       if (k) checklist[k] = cb.checked;
     });
 
-    if (appState.dropbox.accessToken && pendingPhotos.length) {
+    const submittingOverlay = $('invoiceSubmittingModal');
+    const subTitleEl = $('submittingModalTitle');
+    const subDescEl = $('submittingModalSub');
+    if (subTitleEl) subTitleEl.textContent = 'جاري تقديم الفاتورة لقسم استلام الأصول';
+    if (subDescEl) subDescEl.textContent = 'يرجى الانتظار لحظات حتى يكتمل التقديم...';
+    const submitBtn = $<HTMLButtonElement>('cfSubmitBtn');
+    if (submittingOverlay) {
+      submittingOverlay.classList.remove('hidden');
+      refreshLucideIcons();
+    }
+    if (submitBtn) submitBtn.disabled = true;
+
+    let failedPhotoError = '';
+    try {
+      if (pendingPhotos.length && (await getValidDropboxToken())) {
       for (const p of pendingPhotos) {
         if (!p.synced) {
           p.oneDrivePath = `${appState.dropbox.baseFolder}/${currentSession.name}/${wo}/${p.name}`;
           const uploaded = await uploadSinglePhotoToOneDrive(p, currentSession.name, wo);
-          if (uploaded.success) p.synced = true;
+          if (uploaded.success) {
+            p.synced = true;
+          } else if (!failedPhotoError) {
+            failedPhotoError = uploaded.error || 'تعذر رفع أحد المرفقات';
+          }
         }
       }
     } else {
@@ -1167,19 +1633,25 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       updatedAt: new Date().toISOString(),
     };
 
-    try {
       await fsSaveInvoice(record);
+      await archiveInvoiceSummaryToCloud(record);
       if (editId) {
         logAudit('تعديل فاتورة مقاول', `أمر العمل ${wo} — إعادة إرسال للمراجعة`);
-        showToast('تم تحديث وإعادة إرسال الفاتورة وحفظها في Firestore بنجاح', 'success');
+        showToast('تم تحديث وإعادة تقديم الفاتورة بنجاح', 'success');
       } else {
-        logAudit('رفع فاتورة جديدة', `أمر العمل ${wo} (${record.workType}) مع ${pendingPhotos.length} صور`);
-        showToast('تم رفع الفاتورة وحفظها في Firestore بنجاح', 'success');
+        logAudit('رفع فاتورة جديدة', `أمر العمل ${wo} (${record.workType})`);
+        showToast('تم تقديم الفاتورة بنجاح', 'success');
+      }
+      if (failedPhotoError) {
+        showToast(`⚠️ تم تقديم الفاتورة، ولكن تعذر رفع المرفق: ${failedPhotoError}`, 'warning');
       }
       resetContractorForm();
       switchContractorTab('list');
     } catch {
       showToast('تعذر حفظ الفاتورة في قاعدة البيانات', 'error');
+    } finally {
+      if (submittingOverlay) submittingOverlay.classList.add('hidden');
+      if (submitBtn) submitBtn.disabled = false;
     }
   }
 
@@ -1205,7 +1677,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
 
     const isViewer = currentSession.role === 'viewer';
     const isAdmin = currentSession.username === '100889' || currentSession.role === 'admin';
-    const canManageCloudArchive = currentSession.username === '100889';
+    const canManageCloudArchive = isAdmin;
     $('staffAddInvBtn')?.classList.toggle('hidden', isViewer);
     document.querySelector('[data-sec="users"]')?.classList.toggle('hidden', !isAdmin);
     document.querySelector('[data-sec="onedrive"]')?.classList.toggle('hidden', !canManageCloudArchive);
@@ -1246,7 +1718,8 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
   }
 
   function switchStaffSection(sec: string): void {
-    if (sec === 'onedrive' && currentSession?.username !== '100889') {
+    const isAdmin = currentSession?.username === '100889' || currentSession?.role === 'admin';
+    if ((sec === 'onedrive' || sec === 'users') && !isAdmin) {
       sec = 'dashboard';
     }
     currentStaffSection = sec;
@@ -1255,7 +1728,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       invoices: 'سجل ومراجعة فواتير الصيانة والطوارئ',
       reports: 'مركز التقارير والتصدير الشامل',
       users: 'إدارة الصلاحيات والمستخدمين وسجل التدقيق',
-      onedrive: 'الأرشفة السحابية مع Dropbox',
+      onedrive: 'الأرشفة السحابية',
     };
     const titleEl = $('staffSectionTitle');
     if (titleEl) titleEl.textContent = titles[sec] || '';
@@ -1263,10 +1736,13 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       $('sec_' + s)?.classList.toggle('hidden', s !== sec);
     });
     document.querySelectorAll<HTMLElement>('.staff-nav-btn').forEach((btn) => {
-      const active = btn.dataset.sec === sec;
+      const btnSec = btn.dataset.sec || '';
+      const active = btnSec === sec;
+      const shouldHide = (btnSec === 'users' || btnSec === 'onedrive') && !isAdmin;
       btn.className = active
         ? 'staff-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition bg-se-mid-blue text-white shadow'
         : 'staff-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition text-slate-300 hover:bg-white/10 hover:text-white';
+      if (shouldHide) btn.classList.add('hidden');
     });
     toggleMobileSidebar(false);
 
@@ -1375,13 +1851,13 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
             <td class="py-3 px-2.5 whitespace-nowrap">
               ${photosCount ? `<button onclick="openReviewModal('${escapeHtml(inv.id)}')" class="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 text-[11px] font-bold">${photosCount} صور</button>` : '<span class="text-slate-400 text-[11px]">—</span>'}
             </td>
-            <td class="py-3 px-2.5 min-w-[140px]">
+            <td class="py-3 px-2 w-[135px] max-w-[135px] text-center">
               <div>${statusBadgeHtml(inv.status)}</div>
               ${
                 inv.status === 'مرفوض'
-                  ? `<div class="mt-1 px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700 leading-snug" title="${escapeHtml(inv.note || 'غير محدد')}">سبب الرفض: ${escapeHtml(inv.note || 'غير محدد')}</div>`
+                  ? `<div class="mt-1 px-2 py-0.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700 leading-snug max-w-[125px] truncate mx-auto" title="${escapeHtml(inv.note || 'غير محدد')}">سبب الرفض: ${escapeHtml(inv.note || 'غير محدد')}</div>`
                   : inv.status === 'ملاحظات معلقة' && inv.note
-                  ? `<div class="mt-1 text-[11px] font-semibold text-amber-700 max-w-[160px] truncate" title="${escapeHtml(inv.note)}">${escapeHtml(inv.note)}</div>`
+                  ? `<div class="mt-1 text-[11px] font-semibold text-amber-700 max-w-[125px] truncate mx-auto" title="${escapeHtml(inv.note)}">${escapeHtml(inv.note)}</div>`
                   : ''
               }
             </td>
@@ -1427,6 +1903,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
   }
 
   function bulkApproveSelected(): void {
+    if (currentSession?.role === 'viewer') return;
     const count = selectedInvoiceIds.size;
     if (!count) return;
     openConfirmModal({
@@ -1441,7 +1918,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
           const selAll = $<HTMLInputElement>('selectAllInv');
           if (selAll) selAll.checked = false;
           logAudit('اعتماد جماعي', `تم اعتماد ${count} فاتورة دفعة واحدة`);
-          showToast(`تم اعتماد ${count} فاتورة وحفظها في Firestore بنجاح`, 'success');
+          showToast(`تم اعتماد ${count} فاتورة بنجاح`, 'success');
         } catch {
           showToast('تعذر تنفيذ الاعتماد الجماعي في قاعدة البيانات', 'error');
         }
@@ -1519,20 +1996,28 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     if (photosGrid) {
       photosGrid.innerHTML = photos.length
         ? photos
-            .map(
-              (p, idx) => `
-        <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
-          <img src="${p.dataUrl}" onclick="openReviewPhotoLightbox('${escapeHtml(inv.id)}', ${idx})"
-            class="w-full h-24 object-cover cursor-pointer hover:opacity-90 transition" />
+            .map((p, idx) => {
+              const isImg = typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/');
+              const ext = p.name?.split('.').pop()?.toUpperCase() || 'PDF';
+              return `
+        <div onclick="openReviewPhotoLightbox('${escapeHtml(inv.id)}', ${idx})" class="rounded-xl border border-slate-200 overflow-hidden bg-white cursor-pointer hover:border-se-mid-blue transition">
+          ${
+            isImg
+              ? `<img src="${p.dataUrl}" class="w-full h-24 object-cover hover:opacity-90 transition" />`
+              : `<div class="w-full h-24 bg-slate-100 flex flex-col items-center justify-center p-2 text-center">
+                   <span class="px-2.5 py-1 rounded-lg bg-accent-100 text-se-blue font-black text-xs mb-1">${escapeHtml(ext)}</span>
+                   <span class="text-[10px] text-slate-600 truncate max-w-full px-1">${escapeHtml(p.name || 'ملف مرفق')}</span>
+                   <span class="text-[10px] text-se-mid-blue font-bold mt-0.5">اضغط للمعاينة بكامل الشاشة</span>
+                 </div>`
+          }
           <div class="p-2 text-[10px]">
             <div class="font-bold text-se-dark-blue truncate">${escapeHtml(p.stage || 'مرفق')}</div>
-            <div class="text-sky-700 truncate font-mono" dir="ltr" title="${escapeHtml(p.oneDrivePath)}">${p.synced ? 'OneDrive ✓' : 'أرشفة محلية'}</div>
           </div>
         </div>
-      `
-            )
+      `;
+            })
             .join('')
-        : '<div class="col-span-full p-4 rounded-xl bg-slate-50 text-xs text-slate-400 text-center">لم يرفق المقاول صوراً لهذا الأمر</div>';
+        : '<div class="col-span-full p-4 rounded-xl bg-slate-50 text-xs text-slate-400 text-center">لم يرفق المقاول ملفات لهذا الأمر</div>';
     }
 
     const stSel = $<HTMLSelectElement>('rmStatusSelect');
@@ -1560,7 +2045,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const inv = appState.invoices.find((i) => i.id === invId);
     const p = inv?.photos?.[photoIdx];
     if (!p) return;
-    openLightbox(p.dataUrl, p.stage || 'مرفق', p.oneDrivePath);
+    openLightbox(p.dataUrl, p.stage || 'مرفق', p.oneDrivePath, p.name);
   }
 
   function appendReviewNote(text: string): void {
@@ -1575,6 +2060,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
   }
 
   async function saveReviewDecision(): Promise<void> {
+    if (currentSession?.role === 'viewer') return;
     if (!currentReviewId) return;
     const inv = appState.invoices.find((i) => i.id === currentReviewId);
     if (!inv) return;
@@ -1587,13 +2073,94 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       await fsUpdateInvoiceReview(inv.id, status, quality, note, inv);
       logAudit('مراجعة فاتورة', `أمر العمل ${inv.wo} ⇐ ${status} (${note})`);
       closeModal('reviewModal');
-      showToast('تم حفظ قرار المراجعة وتحديث السجل في Firestore', 'success');
+      showToast('تم حفظ قرار المراجعة بنجاح', 'success');
     } catch {
       showToast('تعذر حفظ قرار المراجعة في قاعدة البيانات', 'error');
     }
   }
 
+  let staffPendingPhotos: InvoicePhoto[] = [];
+
+  function renderStaffPendingPdf(): void {
+    const grid = $('imPendingPdfGrid');
+    if (!grid) return;
+    if (!staffPendingPhotos.length) {
+      grid.innerHTML = '';
+      return;
+    }
+    grid.innerHTML = staffPendingPhotos
+      .map((p, idx) => {
+        const ext = p.name.split('.').pop()?.toUpperCase() || 'PDF';
+        return `
+      <div class="relative flex items-center gap-3 bg-white rounded-xl border border-slate-200 p-2.5 shadow-xs">
+        <span class="px-2.5 py-1.5 rounded-lg bg-accent-100 text-se-blue font-black text-xs shrink-0">${ext}</span>
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-bold text-se-dark-blue truncate">${escapeHtml(p.stage)}</div>
+          <div class="text-[10px] text-slate-500 truncate">${escapeHtml(p.name)}</div>
+        </div>
+        <button type="button" onclick="removeStaffPendingPdf(${idx})" class="w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0 shadow">✕</button>
+      </div>
+    `;
+      })
+      .join('');
+  }
+
+  async function handleStaffPdfSelection(e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const files = Array.from(input.files || []);
+    if (!files.length) return;
+
+    if (staffPendingPhotos.length >= 1) {
+      showToast('يُسمح برفع ملف PDF واحد فقط لكل أمر عمل. احذف الملف الحالي أولاً لإعادة الرفع.', 'warning');
+      input.value = '';
+      return;
+    }
+
+    const file = files[0];
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      showToast('يُسمح برفع ملفات بصيغة PDF فقط', 'error');
+      input.value = '';
+      return;
+    }
+
+    const MAX_PDF_BYTES = 500 * 1024 * 1024;
+    if (file.size > MAX_PDF_BYTES) {
+      showToast('حجم الملف يتجاوز الحد الأقصى المسموح به (500 ميجابايت)', 'error');
+      input.value = '';
+      return;
+    }
+
+    const stage = $<HTMLSelectElement>('im_photoStageSelect')?.value || 'الفاتورة وصور التنفيذ قبل وبعد التنفيذ';
+    const wo = ($<HTMLInputElement>('im_wo')?.value || '').trim() || 'NEW_WO';
+    const contractor = $<HTMLSelectElement>('im_contractor')?.value || 'عام';
+
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(String(ev.target?.result || ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const safeName = `${Date.now()}_${file.name.replace(/[^\w.\-\u0600-\u06FF]/g, '_')}`;
+      const oneDrivePath = `${appState.dropbox.baseFolder}/${contractor}/${wo}/${safeName}`;
+      staffPendingPhotos.push({ name: safeName, stage, dataUrl, oneDrivePath, synced: false });
+      renderStaffPendingPdf();
+      showToast('تم تجهيز وإرفاق ملف PDF بنجاح', 'success');
+    } catch {
+      showToast('تعذر معالجة ملف PDF المختار', 'error');
+    } finally {
+      input.value = '';
+    }
+  }
+
+  function removeStaffPendingPdf(idx: number): void {
+    staffPendingPhotos.splice(idx, 1);
+    renderStaffPendingPdf();
+  }
+
   function openStaffInvoiceModal(id: string | null = null): void {
+    if (currentSession?.role === 'viewer') return;
     refreshDynamicContractorSelects();
     const inv = id ? appState.invoices.find((i) => i.id === id) : null;
     const setVal = (elId: string, val: string) => {
@@ -1603,7 +2170,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
 
     setVal('imId', inv ? inv.id : '');
     const heading = $('imHeading');
-    if (heading) heading.textContent = inv ? `تعديل أمر العمل: ${inv.wo}` : 'إضافة فاتورة جديدة للسجل';
+    if (heading) heading.textContent = inv ? `تعديل أمر العمل: ${inv.wo}` : 'إضافة فاتورة جديدة';
     setVal('im_wo', inv ? inv.wo : '');
     if (inv) setVal('im_contractor', inv.contractor);
     if (inv) setVal('im_consultant', inv.consultant);
@@ -1616,6 +2183,8 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     setVal('im_deliveryDate', inv ? inv.deliveryDate || '' : todayISO());
     setVal('im_status', inv ? inv.status : 'قيد المراجعة');
     setVal('im_note', inv ? inv.note || '' : '');
+    staffPendingPhotos = inv && Array.isArray(inv.photos) ? [...inv.photos] : [];
+    renderStaffPendingPdf();
     $('invoiceModal')?.classList.remove('hidden');
   }
 
@@ -1624,41 +2193,87 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const id = $<HTMLInputElement>('imId')?.value || '';
     const existing = id ? appState.invoices.find((i) => i.id === id) : null;
     const wo = ($<HTMLInputElement>('im_wo')?.value || '').trim();
+    const duplicateWo = appState.invoices.find(
+      (i) => i.wo.trim().toLowerCase() === wo.toLowerCase() && i.id !== (existing ? existing.id : '')
+    );
+    if (duplicateWo) {
+      showToast(`رقم أمر العمل (${wo}) مسجل مسبقاً، لا يمكن تكراره`, 'error');
+      $<HTMLInputElement>('im_wo')?.focus();
+      return;
+    }
     const contractor = $<HTMLSelectElement>('im_contractor')?.value || '';
 
-    const record: InvoiceRecord = {
-      id: existing ? existing.id : `inv_${Date.now()}`,
-      seq: existing ? existing.seq : appState.invoices.length + 1,
-      wo,
-      contractor,
-      consultant: $<HTMLSelectElement>('im_consultant')?.value || CONSULTANTS[0],
-      invoiceDate: $<HTMLInputElement>('im_invoiceDate')?.value || '',
-      workType: $<HTMLSelectElement>('im_workType')?.value || WORK_TYPES[0],
-      workDesc: ($<HTMLInputElement>('im_workDesc')?.value || '').trim(),
-      equipType: $<HTMLSelectElement>('im_equipType')?.value || EQUIP_TYPES[0],
-      funcLoc: ($<HTMLInputElement>('im_funcLoc')?.value || '').trim(),
-      office: $<HTMLSelectElement>('im_office')?.value || OFFICES[0],
-      deliveryDate: $<HTMLInputElement>('im_deliveryDate')?.value || '',
-      status: ($<HTMLSelectElement>('im_status')?.value || 'قيد المراجعة') as InvoiceRecord['status'],
-      note: ($<HTMLInputElement>('im_note')?.value || '').trim(),
-      quality: existing ? existing.quality : 'جيد جداً',
-      checklist: existing ? existing.checklist : {},
-      photos: existing ? existing.photos : [],
-      updatedAt: new Date().toISOString(),
-    };
+    const submittingOverlay = $('invoiceSubmittingModal');
+    const subTitleEl = $('submittingModalTitle');
+    const subDescEl = $('submittingModalSub');
+    if (subTitleEl) subTitleEl.textContent = existing ? 'جاري تحديث بيانات الفاتورة...' : 'جاري إضافة الفاتورة...';
+    if (subDescEl) subDescEl.textContent = 'يرجى الانتظار لحظات حتى يكتمل الحفظ...';
+    if (submittingOverlay) {
+      submittingOverlay.classList.remove('hidden');
+      refreshLucideIcons();
+    }
+    const submitBtn = $<HTMLButtonElement>('imSubmitBtn');
+    if (submitBtn) submitBtn.disabled = true;
 
     try {
+      let failedPhotoError = '';
+      if (staffPendingPhotos.length && (await getValidDropboxToken())) {
+        for (const p of staffPendingPhotos) {
+          if (!p.synced) {
+            p.oneDrivePath = `${appState.dropbox.baseFolder}/${contractor}/${wo}/${p.name}`;
+            const uploaded = await uploadSinglePhotoToOneDrive(p, contractor, wo);
+            if (uploaded.success) {
+              p.synced = true;
+            } else if (!failedPhotoError) {
+              failedPhotoError = uploaded.error || 'تعذر رفع المرفق';
+            }
+          }
+        }
+      } else {
+        staffPendingPhotos.forEach((p) => {
+          p.oneDrivePath = `${appState.dropbox.baseFolder}/${contractor}/${wo}/${p.name}`;
+        });
+      }
+
+      const record: InvoiceRecord = {
+        id: existing ? existing.id : `inv_${Date.now()}`,
+        seq: existing ? existing.seq : appState.invoices.length + 1,
+        wo,
+        contractor,
+        consultant: $<HTMLSelectElement>('im_consultant')?.value || CONSULTANTS[0],
+        invoiceDate: $<HTMLInputElement>('im_invoiceDate')?.value || '',
+        workType: $<HTMLSelectElement>('im_workType')?.value || WORK_TYPES[0],
+        workDesc: ($<HTMLInputElement>('im_workDesc')?.value || '').trim(),
+        equipType: $<HTMLSelectElement>('im_equipType')?.value || EQUIP_TYPES[0],
+        funcLoc: ($<HTMLInputElement>('im_funcLoc')?.value || '').trim(),
+        office: $<HTMLSelectElement>('im_office')?.value || OFFICES[0],
+        deliveryDate: $<HTMLInputElement>('im_deliveryDate')?.value || '',
+        status: ($<HTMLSelectElement>('im_status')?.value || 'قيد المراجعة') as InvoiceRecord['status'],
+        note: ($<HTMLInputElement>('im_note')?.value || '').trim(),
+        quality: existing ? existing.quality : 'جيد جداً',
+        checklist: existing ? existing.checklist : {},
+        photos: [...staffPendingPhotos],
+        updatedAt: new Date().toISOString(),
+      };
+
       await fsSaveInvoice(record);
+      await archiveInvoiceSummaryToCloud(record);
       if (existing) {
         logAudit('تعديل سجل', `تعديل أمر العمل ${wo}`);
-        showToast('تم تحديث بيانات الفاتورة في Firestore', 'success');
+        showToast('تم تحديث بيانات الفاتورة بنجاح', 'success');
       } else {
         logAudit('إضافة سجل', `إضافة أمر العمل ${wo} (${contractor})`);
-        showToast('تمت إضافة الفاتورة وحفظها في Firestore بنجاح', 'success');
+        showToast('تم تقديم الفاتورة بنجاح', 'success');
+      }
+      if (failedPhotoError) {
+        showToast(`⚠️ تم تقديم الفاتورة، ولكن تعذر رفع المرفق: ${failedPhotoError}`, 'warning');
       }
       closeModal('invoiceModal');
     } catch {
       showToast('تعذر حفظ بيانات الفاتورة في قاعدة البيانات', 'error');
+    } finally {
+      if (submittingOverlay) submittingOverlay.classList.add('hidden');
+      if (submitBtn) submitBtn.disabled = false;
     }
   }
 
@@ -1748,7 +2363,8 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
                 : `<span class="px-2 py-0.5 rounded-full bg-navy-900 text-white font-bold">${roleAr[u.role] || u.role}</span>`
             }
           </td>
-          <td class="py-2.5 px-3 text-center">
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <button onclick="changeStaffPassword('${escapeHtml(u.username)}')" class="text-se-dark-blue hover:text-se-mid-blue font-bold ml-2">تعديل كلمة المرور</button>
             ${u.username !== '100889' ? `<button onclick="removeStaffUser('${escapeHtml(u.username)}')" class="text-rose-600 hover:underline font-bold">حذف</button>` : '<span class="text-slate-400">أدمن رئيسي</span>'}
           </td>
         </tr>
@@ -1761,16 +2377,30 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     if (aBody) {
       aBody.innerHTML = appState.auditLog
         .slice(0, 40)
-        .map(
-          (l) => `
+        .map((l) => {
+          const prefixMatch = l.details.match(/^\[فشل:\s*([^\]]+)\]\s*(.*)$/);
+          const isFailed =
+            Boolean(prefixMatch) ||
+            /فشل|تعذر|خطأ|غير صحيح|مرفوض/.test(l.action) ||
+            l.details.startsWith('❌');
+          const failReason = prefixMatch ? prefixMatch[1].trim() : l.details;
+          const restDetails = prefixMatch ? prefixMatch[2].trim() : '';
+          const statusBadge = isFailed
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-extrabold whitespace-nowrap">✕ فشل</span>`
+            : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold whitespace-nowrap">✓ نجح</span>`;
+          const detailsHtml = isFailed
+            ? `<span class="font-bold text-rose-600">سبب الفشل: ${escapeHtml(failReason)}</span>${restDetails && restDetails !== failReason ? `<span class="block text-[11px] text-slate-500 mt-0.5">${escapeHtml(restDetails)}</span>` : ''}`
+            : `<span class="text-slate-600">${escapeHtml(l.details)}</span>`;
+          return `
         <tr class="hover:bg-slate-50">
           <td class="py-2 px-4 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(l.time)}</td>
           <td class="py-2 px-4 font-bold text-se-dark-blue">${escapeHtml(l.user)}</td>
-          <td class="py-2 px-4"><span class="px-2 py-0.5 rounded-md bg-se-mid-blue/20 text-se-blue font-bold">${escapeHtml(l.action)}</span></td>
-          <td class="py-2 px-4 text-slate-600">${escapeHtml(l.details)}</td>
+          <td class="py-2 px-4"><span class="px-2 py-0.5 rounded-md ${isFailed ? 'bg-rose-500/15 text-rose-700' : 'bg-se-mid-blue/20 text-se-blue'} font-bold">${escapeHtml(l.action)}</span></td>
+          <td class="py-2 px-4">${statusBadge}</td>
+          <td class="py-2 px-4">${detailsHtml}</td>
         </tr>
-      `
-        )
+      `;
+        })
         .join('');
     }
     refreshLucideIcons();
@@ -1945,6 +2575,40 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     }
   }
 
+  function changeStaffPassword(usernameOrId: string): void {
+    if (currentSession?.role !== 'admin') {
+      showToast('هذه العملية متاحة لمدير النظام فقط', 'warning');
+      return;
+    }
+    const user = appState.staffUsers.find(
+      (u) => u.username === usernameOrId || u.id === usernameOrId
+    );
+    if (!user) return;
+    openConfirmModal({
+      title: 'تعديل كلمة مرور موظف القسم',
+      message: `أدخل كلمة المرور الجديدة لحساب: ${user.name} (${user.username})`,
+      withInput: true,
+      placeholder: 'أدخل كلمة مرور جديدة (4 خانات على الأقل)',
+      onConfirm: async (newPass) => {
+        if (!newPass) return;
+        if (newPass.length < 4) {
+          showToast('كلمة المرور يجب أن تتكون من 4 خانات على الأقل.', 'warning');
+          return;
+        }
+        try {
+          await fsUpdateStaffPassword(user.username, newPass, user);
+          user.password = newPass;
+          user.updatedAt = new Date().toISOString();
+          renderUsersManagement();
+          logAudit('تعديل كلمة مرور موظف', `تم تحديث كلمة مرور: ${user.name} (${user.username})`);
+          showToast(`تم تحديث كلمة مرور ${user.name} وحفظها في قاعدة البيانات بنجاح`, 'success');
+        } catch {
+          showToast('تعذر تحديث كلمة مرور الموظف في قاعدة البيانات', 'error');
+        }
+      },
+    });
+  }
+
   async function removeStaffUser(usernameOrId: string): Promise<void> {
     const user = appState.staffUsers.find(
       (u) => u.username === usernameOrId || u.id === usernameOrId
@@ -1987,102 +2651,55 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     }
   }
 
-  // ==================== DROPBOX INTEGRATION & AUTO-REFRESH ====================
-  const DROPBOX_TOKEN_CACHE_MS = 2 * 60 * 60 * 1000; // 2 hours
+  // ==================== CLOUD ARCHIVE (LOCAL SERVER PROXY) ====================
   let dropboxRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-  async function getValidDropboxToken(forceRefresh = false): Promise<string> {
-    const cfg = appState.dropbox;
-    const appKey = (cfg.clientId || '').trim();
-    const appSecret = (cfg.appSecret || '').trim();
-    const refreshToken = (cfg.refreshToken || '').trim();
-    const cachedToken = (cfg.accessToken || '').trim();
-    const expiresAt = Number(cfg.tokenExpiresAt || 0);
-
-    // Use cached token if still valid within the expiration window
-    if (!forceRefresh && cachedToken && (expiresAt === 0 || expiresAt > Date.now())) {
-      return cachedToken;
-    }
-
-    // Auto-refresh via Dropbox OAuth2 Token Refresh API
-    if (refreshToken && appKey && appSecret) {
-      try {
-        const body = new URLSearchParams({
-          grant_type: 'refresh_token',
-          refresh_token: refreshToken,
-          client_id: appKey,
-          client_secret: appSecret,
-        });
-        const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body,
-        });
-        if (!res.ok) {
-          const errTxt = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status}: ${errTxt}`);
+  async function syncCloudStatusFromServer(): Promise<void> {
+    try {
+      const status = await cloudGetStatus();
+      hasServerCloudToken = Boolean(status.hasToken);
+      serverCloudTokenHint = status.tokenHint || '';
+      if (status.baseFolder) appState.dropbox.baseFolder = status.baseFolder;
+      if (status.connectedUser) {
+        appState.dropbox.connectedUser = status.connectedUser;
+      } else if (hasServerCloudToken) {
+        const tested = await fjTestConnection({}).catch(() => null);
+        if (tested?.ok) {
+          appState.dropbox.connectedUser = tested.connectedUser || 'متصل بالسحابة';
         }
-        const data = (await res.json()) as { access_token?: string; expires_in?: number };
-        if (data && data.access_token) {
-          appState.dropbox.accessToken = data.access_token;
-          const ttl = data.expires_in ? data.expires_in * 1000 : DROPBOX_TOKEN_CACHE_MS;
-          appState.dropbox.tokenExpiresAt = Date.now() + ttl;
-          setLocalDropboxToken(data.access_token);
-          const tokenInp = $<HTMLInputElement>('odAccessToken');
-          if (tokenInp) tokenInp.value = data.access_token;
-          updateDropboxExpiryHint();
-          saveLocalDropboxConfig(appState.dropbox);
-        updateDropboxBadges();
-          return data.access_token;
-        }
-      } catch (err) {
-        console.warn('Dropbox token auto-refresh failed:', err);
-        if (forceRefresh) throw err;
       }
+      updateDropboxBadges();
+      updateDropboxExpiryHint();
+    } catch {
+      // Local server may not be reachable in static-only preview
     }
+  }
 
-    return cachedToken || '';
+  // Returns 'server-managed' when the local server has a saved cloud token.
+  async function getValidDropboxToken(_forceRefresh = false): Promise<string> {
+    if (hasServerCloudToken) return 'server-managed';
+    await syncCloudStatusFromServer();
+    return hasServerCloudToken ? 'server-managed' : '';
+  }
+
+  function filejumpBaseSegments(): string[] {
+    return String(appState.dropbox.baseFolder || 'Asset')
+      .replace(/\\/g, '/')
+      .split('/')
+      .map((s) => s.trim())
+      .filter((s) => s && s.toLowerCase() !== 'apps');
   }
 
   function scheduleDropboxTokenRefresh(): void {
     if (dropboxRefreshTimer) clearTimeout(dropboxRefreshTimer);
-    const cfg = appState.dropbox;
-    if (!cfg.refreshToken || !cfg.clientId || !cfg.appSecret) return;
-
-    const now = Date.now();
-    const expiresAt = cfg.tokenExpiresAt || 0;
-    // Refresh 5 minutes before expiration or immediately if expired/unknown
-    let msUntilRefresh = expiresAt > now ? expiresAt - now - 5 * 60 * 1000 : 0;
-    if (msUntilRefresh <= 0) msUntilRefresh = 1500;
-
-    dropboxRefreshTimer = setTimeout(async () => {
-      if (destroyed) return;
-      try {
-        await getValidDropboxToken(true);
-        console.log('Dropbox access token auto-refreshed successfully at scheduled interval');
-      } catch (e) {
-        console.warn('Scheduled Dropbox token refresh error:', e);
-      }
-      scheduleDropboxTokenRefresh();
-    }, msUntilRefresh);
   }
 
   function updateDropboxExpiryHint(): void {
     const hintEl = $('odTokenExpiryHint');
     if (!hintEl) return;
-    const cfg = appState.dropbox;
-    const hasAutoRefresh = Boolean(cfg.refreshToken && cfg.clientId && cfg.appSecret);
-    if (hasAutoRefresh && cfg.tokenExpiresAt > Date.now()) {
-      const until = new Date(cfg.tokenExpiresAt).toLocaleTimeString('ar-SA', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      hintEl.textContent = `التوكن المؤقت صالح حتى ${until}، وسيتم تجديده تلقائياً كل ساعتين عبر مجدول الخلفية.`;
-    } else if (hasAutoRefresh) {
-      hintEl.textContent = 'سيتم جلب وتجديد Access Token تلقائياً قبل أول عملية رفع أو فحص اتصال.';
-    } else {
-      hintEl.textContent = 'أدخل App Key و App Secret و Refresh Token لتفعيل التجديد التلقائي الدائم كل ساعتين.';
-    }
+    hintEl.textContent = hasServerCloudToken
+      ? 'مفتاح الربط السحابي محفوظ ومخفي بأمان في قاعدة بيانات الخادم المحلي (يتصل تلقائياً عند فتح المنصة).'
+      : 'أدخل مفتاح الربط السحابي ليتم حفظه في الخادم المحلي بأمان.';
   }
 
   function renderDropboxModule(): void {
@@ -2090,11 +2707,18 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       const el = $<HTMLInputElement>(id);
       if (el) el.value = val;
     };
-    setVal('odClientId', appState.dropbox.clientId || '');
-    setVal('odAppSecret', appState.dropbox.appSecret || '');
-    setVal('odRefreshToken', appState.dropbox.refreshToken || '');
-    setVal('odBaseFolder', appState.dropbox.baseFolder || '/Apps/Invoice Tracker – Asset Receiving');
-    setVal('odAccessToken', appState.dropbox.accessToken || '');
+    setVal('odClientId', 'Local Cloud Proxy (Secure Server)');
+    setVal('odAppSecret', '');
+    setVal('odRefreshToken', '');
+    setVal('odBaseFolder', appState.dropbox.baseFolder || 'Asset');
+    setVal('odAccessToken', '');
+    const tokenEl = $<HTMLInputElement>('odAccessToken');
+    if (tokenEl) {
+      tokenEl.type = 'password';
+      tokenEl.placeholder = hasServerCloudToken
+        ? '•••••••••••••••••••••••••••• (محفوظ ومخفي — اتركه فارغاً للإبقاء عليه)'
+        : 'أدخل مفتاح الربط السحابي (يُحفظ مخفياً في الخادم المحلي)';
+    }
 
     // Update connection status hints in form labels
     const clientIdEl = $('odClientId');
@@ -2158,8 +2782,8 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const totalWosEl = $('odTotalWosCount');
     if (totalWosEl) totalWosEl.textContent = String(totalWos);
 
-    const base = appState.dropbox.baseFolder || '/Apps/Invoice Tracker – Asset Receiving';
-    const lines = [`📁 Dropbox: ${base}`];
+    const base = appState.dropbox.baseFolder || 'Asset';
+    const lines = [`📁 الأرشفة السحابية (Google & Microsoft): ${base}`];
     Object.entries(tree)
       .slice(0, 10)
       .forEach(([contractor, wos]) => {
@@ -2191,18 +2815,14 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
 
   function updateDropboxBadges(): void {
     const cfg = appState.dropbox;
-    const hasAutoRefresh = Boolean(cfg.refreshToken && cfg.clientId && cfg.appSecret);
     const odBadge = $('odStatusBadge');
     if (odBadge) {
-      if (cfg.connectedUser) {
+      if (cfg.connectedUser && hasServerCloudToken) {
         odBadge.textContent = `متصل (${cfg.connectedUser})`;
         odBadge.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
-      } else if (hasAutoRefresh) {
-        odBadge.textContent = 'التجديد التلقائي مفعّل';
+      } else if (hasServerCloudToken) {
+        odBadge.textContent = 'المفتاح محفوظ على الخادم';
         odBadge.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-blue-100 text-blue-800';
-      } else if (cfg.accessToken) {
-        odBadge.textContent = 'رمز وصول مؤقت';
-        odBadge.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
       } else {
         odBadge.textContent = 'غير مرتبط حالياً';
         odBadge.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-slate-100 text-slate-600';
@@ -2215,149 +2835,107 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     const saveBtn = $('dropboxSaveBtn') as HTMLButtonElement | null;
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '⏳ جاري الحفظ...'; }
 
-    const newClientId   = ($<HTMLInputElement>('odClientId')?.value || '').trim();
-    const newAppSecret  = ($<HTMLInputElement>('odAppSecret')?.value || '').trim();
-    const newRefreshToken = ($<HTMLInputElement>('odRefreshToken')?.value || '').trim();
     const newBaseFolder =
-      ($<HTMLInputElement>('odBaseFolder')?.value || '').trim() ||
-      '/Apps/Invoice Tracker \u2013 Asset Receiving';
-    const newAccessToken = ($<HTMLInputElement>('odAccessToken')?.value || '').trim();
+      ($<HTMLInputElement>('odBaseFolder')?.value || '').trim() || 'Asset';
+    const newToken = ($<HTMLInputElement>('odAccessToken')?.value || '').trim();
 
-    // Always update clientId & baseFolder from form
-    if (newClientId)      appState.dropbox.clientId     = newClientId;
-    if (newBaseFolder)    appState.dropbox.baseFolder    = newBaseFolder;
-
-    // Password fields return '' when user hasn't retyped → preserve existing stored values
-    if (newAppSecret)     appState.dropbox.appSecret     = newAppSecret;
-    if (newRefreshToken)  appState.dropbox.refreshToken  = newRefreshToken;
-    if (newAccessToken) {
-      appState.dropbox.accessToken = newAccessToken;
-      // Set validity for 4 hours for manually pasted token
-      appState.dropbox.tokenExpiresAt = Date.now() + 4 * 3600 * 1000;
-    }
-
-    const credsChanged =
-      (newClientId     && newClientId     !== appState.dropbox.clientId) ||
-      (newAppSecret    && newAppSecret    !== appState.dropbox.appSecret) ||
-      (newRefreshToken && newRefreshToken !== appState.dropbox.refreshToken);
-    if (credsChanged && !newAccessToken) appState.dropbox.tokenExpiresAt = 0;
-
-    setLocalDropboxToken(appState.dropbox.accessToken);
+    appState.dropbox.baseFolder = newBaseFolder;
     saveLocalDropboxConfig(appState.dropbox);
 
     try {
+      const serverRes = await cloudSaveConfig({
+        ...(newToken ? { token: newToken } : {}),
+        baseFolder: newBaseFolder,
+      });
+      hasServerCloudToken = Boolean(serverRes.hasToken);
+      serverCloudTokenHint = serverRes.tokenHint || '';
+      if (serverRes.connectedUser) appState.dropbox.connectedUser = serverRes.connectedUser;
+
       const savedToFirebase = await fsSaveOneDriveSettings({
-        clientId:       appState.dropbox.clientId,
-        appSecret:      appState.dropbox.appSecret,
-        refreshToken:   appState.dropbox.refreshToken,
-        accessToken:    appState.dropbox.accessToken,
-        tokenExpiresAt: appState.dropbox.tokenExpiresAt,
-        tenantId:       'dropbox',
-        baseFolder:     appState.dropbox.baseFolder,
-        connectedUser:  appState.dropbox.connectedUser,
-        updatedAt:      new Date().toISOString(),
-      });
-
-      // Also ensure saved locally after any mutations
-      saveLocalDropboxConfig(appState.dropbox);
-
-      // Only force token refresh if a new manual Access Token was NOT just provided
-      if (!newAccessToken && appState.dropbox.refreshToken && appState.dropbox.clientId && appState.dropbox.appSecret) {
-        await getValidDropboxToken(true).catch(() => {});
-        scheduleDropboxTokenRefresh();
-      }
-
-      renderDropboxModule();
-
-      const keyPrefix   = appState.dropbox.clientId     ? appState.dropbox.clientId.slice(0, 8) + '...' : '—';
-      const tokenStatus = appState.dropbox.refreshToken ? '✔ Refresh Token محفوظ' : '⚠ Refresh Token غير موجود';
-      const folderPath  = appState.dropbox.baseFolder   || '/Apps/Invoice Tracker \u2013 Asset Receiving';
-
-      showToast(
-        savedToFirebase
-          ? `✅ تم حفظ إعدادات Dropbox في قاعدة بيانات Firebase بنجاح ✓\nالمجلد: ${folderPath}\nRefresh Token محفوظ دائم لتجديد التوكن تلقائياً كل ساعتين`
-          : `✅ تم حفظ إعدادات Dropbox بشكل دائم ✓\nالمجلد: ${folderPath}\nRefresh Token محفوظ دائم لتجديد التوكن تلقائياً كل ساعتين`,
-        'success'
-      );
-      logAudit(
-        'حفظ إعدادات Dropbox',
-        `App Key: ${keyPrefix} | المجلد: ${folderPath} | ${tokenStatus}`
-      );
-    } catch {
-      showToast('❌ تعذر حفظ إعدادات Dropbox في Firebase', 'error');
-    } finally {
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'حفظ الإعدادات في Firebase'; }
-    }
-  }
-
-  async function testDropboxConnection(): Promise<void> {
-    appState.dropbox.clientId = ($<HTMLInputElement>('odClientId')?.value || '').trim();
-    appState.dropbox.appSecret = ($<HTMLInputElement>('odAppSecret')?.value || '').trim();
-    appState.dropbox.refreshToken = ($<HTMLInputElement>('odRefreshToken')?.value || '').trim();
-    appState.dropbox.baseFolder =
-      ($<HTMLInputElement>('odBaseFolder')?.value || '').trim() || '/Apps/Invoice Tracker – Asset Receiving';
-    appState.dropbox.accessToken = ($<HTMLInputElement>('odAccessToken')?.value || '').trim();
-
-    const hasRefresh = Boolean(
-      appState.dropbox.refreshToken && appState.dropbox.clientId && appState.dropbox.appSecret
-    );
-    if (!hasRefresh && !appState.dropbox.accessToken) {
-      showToast('يرجى إدخال (App Key + App Secret + Refresh Token) أو Access Token أولاً', 'warning');
-      return;
-    }
-
-    showToast('جاري تجديد التوكن وفحص الاتصال بحساب Dropbox...', 'info');
-
-    try {
-      const token = await getValidDropboxToken(hasRefresh);
-      if (!token) throw new Error('تعذر الحصول على توكن صالح');
-
-      const res = await fetch('https://api.dropboxapi.com/2/users/get_current_account', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error('رمز الوصول غير صالح');
-      const info = (await res.json()) as { name?: { display_name?: string }; email?: string };
-      appState.dropbox.connectedUser = info.name?.display_name || info.email || 'متصل بـ Dropbox';
-
-      await fsSaveOneDriveSettings({
-        clientId: appState.dropbox.clientId,
-        appSecret: appState.dropbox.appSecret,
-        refreshToken: appState.dropbox.refreshToken,
-        accessToken: appState.dropbox.accessToken,
-        tokenExpiresAt: appState.dropbox.tokenExpiresAt,
+        clientId: '',
+        appSecret: '',
+        refreshToken: '',
+        accessToken: '',
+        tokenExpiresAt: 0,
         tenantId: 'dropbox',
         baseFolder: appState.dropbox.baseFolder,
         connectedUser: appState.dropbox.connectedUser,
         updatedAt: new Date().toISOString(),
       });
 
-      scheduleDropboxTokenRefresh();
+      saveLocalDropboxConfig(appState.dropbox);
       renderDropboxModule();
-      logAudit('اتصال Dropbox', `تم التحقق بنجاح من حساب: ${appState.dropbox.connectedUser}`);
+
+      const folderPath = appState.dropbox.baseFolder || 'Asset';
+      const tokenStatus = hasServerCloudToken ? '✔ مفتاح الربط محفوظ على الخادم المحلي' : '⚠ لم يُدخل مفتاح';
       showToast(
-        hasRefresh
-          ? `تم تجديد التوكن تلقائياً والاتصال بحساب: ${appState.dropbox.connectedUser} ✓`
-          : `تم الاتصال بحساب Dropbox: ${appState.dropbox.connectedUser} ✓`,
+        savedToFirebase
+          ? `✅ تم حفظ الإعدادات بأمان (الخادم المحلي + Firebase) ✓\nالمجلد: ${folderPath}\n${tokenStatus}`
+          : `✅ تم حفظ الإعدادات على الخادم المحلي ✓\nالمجلد: ${folderPath}\n${tokenStatus}`,
         'success'
       );
-    } catch {
-      appState.dropbox.connectedUser = '';
-      updateDropboxBadges();
-      showToast('تعذر الاتصال أو تجديد التوكن: تأكد من صحة App Key و App Secret و Refresh Token', 'error');
+      logAudit('حفظ إعدادات الأرشفة السحابية', `المجلد: ${folderPath} | ${tokenStatus}`);
+    } catch (err: any) {
+      showToast(`❌ تعذر حفظ الإعدادات: ${err?.message || 'خطأ في الاتصال'}`, 'error');
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'حفظ الإعدادات'; }
     }
   }
 
-  function asciiDropboxArg(obj: Record<string, unknown>): string {
-    return JSON.stringify(obj).replace(/[\u007f-\uffff]/g, (c) => {
-      return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4);
-    });
+  async function testDropboxConnection(): Promise<void> {
+    appState.dropbox.baseFolder =
+      ($<HTMLInputElement>('odBaseFolder')?.value || '').trim() || 'Asset';
+    const typedToken = ($<HTMLInputElement>('odAccessToken')?.value || '').trim();
+
+    if (!typedToken && !hasServerCloudToken) {
+      showToast('يرجى إدخال مفتاح الربط السحابي أولاً', 'warning');
+      return;
+    }
+
+    showToast('جاري فحص الاتصال السحابي عبر الخادم المحلي...', 'info');
+
+    const result = await fjTestConnection({ token: typedToken });
+    if (!result.ok) {
+      appState.dropbox.connectedUser = '';
+      updateDropboxBadges();
+      const errMsg = result.error || 'مفتاح غير صالح';
+      logAudit('اتصال الأرشفة السحابية', `فحص الربط السحابي للمجلد: ${appState.dropbox.baseFolder}`, {
+        failed: true,
+        reason: errMsg,
+      });
+      showToast(`تعذر الاتصال السحابي: ${errMsg}`, 'error');
+      return;
+    }
+
+    hasServerCloudToken = true;
+    appState.dropbox.connectedUser = result.connectedUser || 'متصل بالسحابة';
+    saveLocalDropboxConfig(appState.dropbox);
+    try {
+      await fsSaveOneDriveSettings({
+        clientId: '',
+        appSecret: '',
+        refreshToken: '',
+        accessToken: '',
+        tokenExpiresAt: 0,
+        tenantId: 'dropbox',
+        baseFolder: appState.dropbox.baseFolder,
+        connectedUser: appState.dropbox.connectedUser,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch {
+      // Settings persistence is best-effort; the connection itself succeeded.
+    }
+
+    await syncCloudStatusFromServer();
+    renderDropboxModule();
+    logAudit('اتصال الأرشفة السحابية', `تم التحقق بنجاح: ${appState.dropbox.connectedUser}`);
+    showToast(`تم الاتصال بنجاح ✓ (${appState.dropbox.connectedUser})`, 'success');
   }
 
-  function cleanDropboxBasePath(raw: string): string {
-    let s = String(raw || '').trim().replace(/\\/g, '/');
-    s = s.split('/').map((seg) => seg.trim()).filter(Boolean).join('/');
-    return s ? '/' + s : '/Apps/Invoice Tracker – Asset Receiving';
+  function cleanDropboxBasePath(_raw: string): string {
+    // Human-readable representation of the Filejump base folder path.
+    const segs = filejumpBaseSegments();
+    return segs.length ? segs.join(' / ') : 'Asset';
   }
 
   async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
@@ -2382,85 +2960,77 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     }
   }
 
-  let cachedDropboxPathMode: 'full' | 'relative' | null = null;
+  /**
+   * Upload a file (or text content) to Filejump under `pathUnderBase`, where the
+   * leading segments become nested Filejump folders (created on demand and cached)
+   * and the final segment is the file name. Returns `fj:<id>` as the stored path.
+   */
+  async function archiveInvoiceSummaryToCloud(inv: InvoiceRecord): Promise<{ success: boolean; error?: string }> {
+    try {
+      if (!(await getValidDropboxToken())) {
+        return { success: false, error: 'مفتاح الأرشفة السحابية غير مضبوط على الخادم المحلي' };
+      }
+      const cleanSeg = (s: string) => String(s || '').replace(/[\\/:*?"<>|]/g, '_').trim();
+      const cSeg = cleanSeg(inv.contractor || 'عام');
+      const woSeg = cleanSeg(inv.wo || 'عام');
+      const summaryCardContent = [
+        '================================================================================',
+        'الشركة السعودية للكهرباء | Saudi Electricity Company',
+        'إدارة استلام الأصول - بطاقة أمر عمل رسمية',
+        '================================================================================',
+        `رقم أمر العمل (WO): ${inv.wo}`,
+        `اسم المقاول: ${inv.contractor}`,
+        `الاستشاري المشرف: ${inv.consultant || 'غير محدد'}`,
+        `المكتب: ${inv.office || 'غير محدد'}`,
+        `نوع العمل: ${inv.workType || 'غير محدد'}`,
+        `وصف العمل: ${inv.workDesc || 'لا يوجد وصف'}`,
+        `تاريخ الفاتورة: ${inv.invoiceDate || 'غير محدد'}`,
+        `حالة الفاتورة: ${inv.status || 'قيد المراجعة'}`,
+        `الملاحظات: ${inv.note || 'لا توجد ملاحظات'}`,
+        `تاريخ الأرشفة: ${new Date().toLocaleString('ar-SA')}`,
+        '================================================================================',
+      ].join('\r\n');
+      const res = await uploadFileOrTextToDropbox(`${cSeg}/${woSeg}/بطاقة_أمر_العمل_${woSeg}.txt`, summaryCardContent, '');
+      return { success: res.success, error: res.error };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'تعذر الاتصال بالخادم المحلي' };
+    }
+  }
 
   async function uploadFileOrTextToDropbox(
     pathUnderBase: string,
     content: Blob | string,
-    token: string
+    _token: string
   ): Promise<{ success: boolean; path: string; error?: string }> {
-    const cleanSeg = (s: string) => String(s || '').replace(/[\\:*?"<>|]/g, '_').trim();
-    const normalizedSubPath = pathUnderBase
+    const cleanSeg = (s: string) => String(s || '').replace(/[\\/:*?"<>|]/g, '_').trim();
+    const allSegs = pathUnderBase
       .split('/')
       .map((seg) => cleanSeg(seg))
-      .filter(Boolean)
-      .join('/');
+      .filter(Boolean);
+    if (!allSegs.length) return { success: false, path: '', error: 'مسار الملف غير صالح' };
 
-    const base = cleanDropboxBasePath(appState.dropbox.baseFolder);
-    const fullPath = `${base}/${normalizedSubPath}`;
-    const relPath = `/${normalizedSubPath}`;
+    const fileName = allSegs[allSegs.length - 1];
+    const dirSegs = [...filejumpBaseSegments(), ...allSegs.slice(0, -1)];
 
     const blob =
       typeof content === 'string'
         ? new Blob([content], { type: 'text/plain;charset=utf-8' })
         : content;
 
-    const doUpload = async (targetPath: string, tk: string) => {
-      const argHeader = asciiDropboxArg({
-        path: targetPath,
-        mode: 'overwrite',
-        autorename: false,
-        mute: true,
-        strict_conflict: false,
-      });
-      return fetch('https://content.dropboxapi.com/2/files/upload', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${tk}`,
-          'Content-Type': 'application/octet-stream',
-          'Dropbox-API-Arg': argHeader,
-        },
-        body: blob,
-      });
-    };
-
-    let targetPath = cachedDropboxPathMode === 'relative' ? relPath : fullPath;
+    if (!(await getValidDropboxToken())) {
+      return { success: false, path: '', error: 'لم يتم إدخال مفتاح الأرشفة السحابية على الخادم المحلي' };
+    }
 
     try {
-      let res = await doUpload(targetPath, token);
-      let usedPath = targetPath;
-
-      if (res.status === 401 && appState.dropbox.refreshToken) {
-        const freshToken = await getValidDropboxToken(true).catch(() => '');
-        if (freshToken) {
-          token = freshToken;
-          res = await doUpload(targetPath, token);
-        }
-      }
-
-      // If fullPath returned 400 or 409 or path error and mode was not yet locked to relative
-      if (!res.ok && cachedDropboxPathMode !== 'relative' && fullPath.toLowerCase().startsWith('/apps/')) {
-        console.warn(`Upload with fullPath [${fullPath}] returned ${res.status}. Retrying with relative path [${relPath}]...`);
-        const retryRes = await doUpload(relPath, token);
-        if (retryRes.ok) {
-          res = retryRes;
-          usedPath = relPath;
-          cachedDropboxPathMode = 'relative';
-        }
-      } else if (res.ok && cachedDropboxPathMode === null) {
-        cachedDropboxPathMode = 'full';
-      }
-
-      if (res.ok) {
-        return { success: true, path: usedPath };
-      } else {
-        const errTxt = await res.text().catch(() => '');
-        console.error(`Dropbox upload failed (${res.status}):`, errTxt);
-        return { success: false, path: usedPath, error: `HTTP ${res.status}: ${errTxt.slice(0, 150)}` };
-      }
+      const uploaded = await cloudUploadViaServer({
+        fileName,
+        dirSegments: dirSegs,
+        blob,
+      });
+      return { success: true, path: uploaded.path || `fj:${uploaded.id}` };
     } catch (err: any) {
-      console.error('Dropbox upload network error:', err);
-      return { success: false, path: targetPath, error: err?.message || 'خطأ في الاتصال بالشبكة' };
+      console.error('Cloud upload via local server failed:', err);
+      return { success: false, path: '', error: err?.message || 'خطأ في الاتصال بالخادم المحلي' };
     }
   }
 
@@ -2469,8 +3039,9 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     contractor?: string,
     wo?: string
   ): Promise<{ success: boolean; error?: string; path?: string }> {
-    let token = await getValidDropboxToken(false).catch(() => '');
-    if (!token) return { success: false, error: 'لا يوجد رمز وصول (Token) صالح لـ Dropbox' };
+    if (!(await getValidDropboxToken())) {
+      return { success: false, error: 'لا يوجد مفتاح ربط سحابي محفوظ على الخادم المحلي' };
+    }
 
     const cleanSeg = (s: string) => String(s || '').replace(/[\\/:*?"<>|]/g, '_').trim();
     const contractorSeg = cleanSeg(contractor || currentSession?.name || 'عام');
@@ -2490,7 +3061,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     }
 
     const subPath = `${contractorSeg}/${woSeg}/${fileNameSeg}`;
-    const result = await uploadFileOrTextToDropbox(subPath, blob, token);
+    const result = await uploadFileOrTextToDropbox(subPath, blob, '');
     if (result.success) {
       photo.oneDrivePath = result.path;
       photo.synced = true;
@@ -2783,8 +3354,11 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
 
     if (isSuccess) {
       logAudit(
-        'مزامنة شاملة Dropbox',
-        `تم نقل ومزامنة ${syncedWoCount} أمر عمل و ${allContractorNames.size} مقاول و ${syncedPhotosCount} صورة إلى Dropbox | المسار: ${basePath}`
+        'مزامنة شاملة للأرشفة السحابية',
+        `تم نقل ومزامنة ${syncedWoCount} أمر عمل و ${allContractorNames.size} مقاول و ${syncedPhotosCount} صورة | المسار: ${basePath}`,
+        hasErrors
+          ? { failed: true, reason: `تعذر رفع ${failCount} عنصر${lastError ? ` (${lastError})` : ''}` }
+          : undefined
       );
       showToast(
         hasErrors
@@ -2793,7 +3367,12 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
         hasErrors ? 'warning' : 'success'
       );
     } else {
-      showToast(`❌ فشلت المزامنة إلى Dropbox: ${lastError}`, 'error');
+      logAudit(
+        'مزامنة شاملة للأرشفة السحابية',
+        `المسار: ${basePath}`,
+        { failed: true, reason: lastError || 'فشل رفع العناصر إلى التخزين السحابي' }
+      );
+      showToast(`❌ فشلت المزامنة السحابية: ${lastError}`, 'error');
     }
 
     setTimeout(() => {
@@ -2926,6 +3505,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     openResetPasswordModal,
     handleResetPassword,
     logout,
+    exitPlatformApp,
     closeModal,
     openLightbox,
     switchContractorTab,
@@ -2963,6 +3543,8 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     appendReviewNote,
     saveReviewDecision,
     openStaffInvoiceModal,
+    handleStaffPdfSelection,
+    removeStaffPendingPdf,
     saveStaffInvoice,
     deleteInvoice,
     exportFilteredStaffInvoicesExcel,
@@ -2974,6 +3556,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     addNewContractorPrompt,
     addStaffUser,
     removeStaffUser,
+    changeStaffPassword,
     changeStaffRole,
     saveDropboxConfig,
     testDropboxConnection,
@@ -2982,6 +3565,10 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     connectOneDriveOAuth,
     verifyOneDriveToken,
     syncLocalPhotosToOneDrive,
+    promptAddCatalogItem,
+    selectContractorKpiCard,
+    closeContractorKpiDrilldown,
+    exportContractorExcel,
     __getCurrentReviewId: () => currentReviewId,
   };
 
@@ -3017,6 +3604,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       },
       onInvoices: (invoices) => {
         appState.invoices = invoices.length > 0 ? invoices : (appState.invoices.length > 0 ? appState.invoices : buildSeedInvoices());
+        populateStaticSelects();
         refreshDynamicMonthSelect();
         maybeHideBootOverlay();
         refreshActiveView();
@@ -3029,17 +3617,14 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       },
       onOneDrive: (settings) => {
         appState.dropbox = {
-          ...settings,
-          clientId: settings.clientId || appState.dropbox.clientId || 's64g90otw4sob9j',
-          appSecret: settings.appSecret || appState.dropbox.appSecret,
-          refreshToken: settings.refreshToken || appState.dropbox.refreshToken,
-          baseFolder: settings.baseFolder || appState.dropbox.baseFolder || '/Apps/Invoice Tracker – Asset Receiving',
-          tokenExpiresAt: appState.dropbox.tokenExpiresAt || 0,
+          ...appState.dropbox,
+          baseFolder: settings.baseFolder || appState.dropbox.baseFolder || 'Asset',
+          connectedUser: settings.connectedUser || appState.dropbox.connectedUser,
+          updatedAt: settings.updatedAt || appState.dropbox.updatedAt,
         };
         saveLocalDropboxConfig(appState.dropbox);
         updateDropboxBadges();
         updateDropboxExpiryHint();
-        scheduleDropboxTokenRefresh();
         if (currentSession?.type === 'staff' && currentStaffSection === 'onedrive') {
           renderDropboxModule();
         }
@@ -3136,13 +3721,10 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       const localStored = loadLocalDropboxConfig();
       appState.dropbox = {
         ...dropboxConfig,
-        clientId: localStored?.clientId || appState.dropbox.clientId || 's64g90otw4sob9j',
-        appSecret: localStored?.appSecret || appState.dropbox.appSecret,
-        refreshToken: localStored?.refreshToken || appState.dropbox.refreshToken,
-        baseFolder: localStored?.baseFolder || appState.dropbox.baseFolder || '/Apps/Invoice Tracker – Asset Receiving',
-        accessToken: localStored?.accessToken || (resolvedSession.type === 'staff' && resolvedSession.role === 'admin' ? getLocalDropboxToken() : ''),
-        tokenExpiresAt: Number(localStored?.tokenExpiresAt || appState.dropbox.tokenExpiresAt || 0),
+        baseFolder: localStored?.baseFolder || appState.dropbox.baseFolder || 'Asset',
+        connectedUser: localStored?.connectedUser || appState.dropbox.connectedUser || '',
       };
+      void syncCloudStatusFromServer();
       $('loginView')?.classList.add('hidden');
       if (resolvedSession.type === 'contractor') {
         $('staffView')?.classList.add('hidden');
@@ -3161,6 +3743,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
   // ==================== FIRESTORE BOOTSTRAP ====================
   populateStaticSelects();
   refreshLucideIcons();
+  void syncCloudStatusFromServer();
 
   const percentEl = $('dbBootPercentText');
   if (percentEl) {
@@ -3181,10 +3764,54 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     void handleAuthState(user);
   });
 
+  let allowCleanExitWithoutPrompt = false;
+
+  function exitPlatformApp(): void {
+    openConfirmModal({
+      title: 'إغلاق البرنامج بالكامل',
+      message: 'هل تريد إغلاق المنصة بالكامل؟',
+      onConfirm: async () => {
+        allowCleanExitWithoutPrompt = true;
+        try {
+          await fetch('/api/shutdown?immediate=1', { method: 'POST', keepalive: true });
+        } catch {
+          // Ignore
+        }
+        try {
+          window.close();
+        } catch {
+          // Ignore
+        }
+        document.body.innerHTML =
+          '<div dir="rtl" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-family:Cairo,sans-serif;text-align:center;padding:24px;"><div><h2 style="font-size:22px;font-weight:800;margin-bottom:8px;">تم إغلاق المنصة والخادم المحلي بنجاح</h2><p style="color:#94a3b8;font-size:14px;">تم إنهاء جميع العمليات والاتصالات. يمكنك إغلاق هذه النافذة الآن.</p></div></div>';
+      },
+    });
+  }
+
+  const handleBeforeUnload = (e: BeforeUnloadEvent): void => {
+    if (allowCleanExitWithoutPrompt) return;
+    e.preventDefault();
+    e.returnValue = 'هل تريد إغلاق المنصة بالكامل؟';
+  };
+
+  const handlePageHide = (e: PageTransitionEvent): void => {
+    if (e.persisted) return;
+    try {
+      navigator.sendBeacon('/api/shutdown');
+    } catch {
+      // Ignore
+    }
+  };
+
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  window.addEventListener('pagehide', handlePageHide);
+
   return () => {
     destroyed = true;
     if (bootHideTimer) clearTimeout(bootHideTimer);
     document.removeEventListener('click', handleDocClick);
+    window.removeEventListener('beforeunload', handleBeforeUnload);
+    window.removeEventListener('pagehide', handlePageHide);
     unsubscribeAuth();
     if (unsubFirestore) unsubFirestore();
     dashCtrl.destroyAllCharts();

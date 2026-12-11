@@ -1,55 +1,60 @@
 /* =====================================================================
-   SE Premium 2026 design layer
-   Pure presentation: no markup ids/handlers are touched.
+   Sovereign Emerald & Carbon 2026 — Radical Executive Redesign
+   Pure presentation: preserves all DOM IDs, handlers, and business logic.
    ===================================================================== */
 :root {
   --pm-ease: cubic-bezier(.22, 1, .36, 1);
   --pm-surface: #ffffff;
-  --pm-surface-2: #f7f8fa;
-  --pm-surface-3: #eef0f3;
+  --pm-surface-2: #f4f7fb;
+  --pm-surface-3: #e8eef6;
   --pm-line: rgba(0, 24, 58, .08);
-  --pm-line-strong: rgba(0, 24, 58, .16);
+  --pm-line-strong: rgba(0, 24, 58, .15);
   --pm-ink: #00183A;
-  --pm-ink-2: #3d4a5e;
-  --pm-ink-3: #6b7689;
+  --pm-ink-2: #334155;
+  --pm-ink-3: #64748b;
   --pm-brand: #0080FF;
-  --pm-glow: rgba(0, 128, 255, .35);
-  --pm-shadow-sm: 0 1px 2px rgba(0, 24, 58, .05), 0 1px 1px rgba(0, 24, 58, .03);
-  --pm-shadow-md: 0 1px 2px rgba(0, 24, 58, .04), 0 14px 34px -22px rgba(0, 31, 94, .35);
-  --pm-shadow-lg: 0 2px 4px rgba(0, 24, 58, .04), 0 28px 60px -30px rgba(0, 31, 94, .45);
-  --pm-glass: rgba(255, 255, 255, .72);
-  --pm-glass-line: rgba(255, 255, 255, .6);
+  --pm-cyan: #32C2FF;
+  --pm-mint: #00FF86;
+  --pm-glow: rgba(0, 128, 255, .32);
+  --pm-shadow-sm: 0 1px 2px rgba(0, 24, 58, .04);
+  --pm-shadow-md: 0 1px 2px rgba(0, 24, 58, .04), 0 14px 34px -20px rgba(0, 31, 94, .22);
+  --pm-shadow-lg: 0 6px 14px rgba(0, 24, 58, .05), 0 28px 64px -26px rgba(0, 31, 94, .32);
+  --pm-glass: rgba(255, 255, 255, .86);
+  --pm-glass-line: rgba(255, 255, 255, .7);
   color-scheme: light;
 }
+
 html.dark {
-  --pm-surface: #0d1830;
-  --pm-surface-2: #0a1427;
-  --pm-surface-3: #14223f;
-  --pm-line: rgba(148, 178, 230, .14);
-  --pm-line-strong: rgba(148, 178, 230, .24);
+  --pm-surface: #0b162c;
+  --pm-surface-2: #071022;
+  --pm-surface-3: #12213f;
+  --pm-line: rgba(50, 194, 255, .14);
+  --pm-line-strong: rgba(50, 194, 255, .24);
   --pm-ink: #f8fafc;
   --pm-ink-2: #e2e8f0;
   --pm-ink-3: #94a3b8;
-  --pm-glow: rgba(50, 194, 255, .35);
-  --pm-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
-  --pm-shadow-md: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 18px 40px -24px rgba(0, 0, 0, .8);
-  --pm-shadow-lg: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 30px 70px -30px rgba(0, 0, 0, .9);
-  --pm-glass: rgba(13, 24, 48, .75);
-  --pm-glass-line: rgba(148, 178, 230, .16);
+  --pm-glow: rgba(50, 194, 255, .36);
+  --pm-shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
+  --pm-shadow-md: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 16px 38px -20px rgba(0, 0, 0, .88);
+  --pm-shadow-lg: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 30px 70px -24px rgba(0, 0, 0, .94);
+  --pm-glass: rgba(9, 18, 38, .86);
+  --pm-glass-line: rgba(50, 194, 255, .20);
   color-scheme: dark;
 }
 
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
+  font-family: 'IBM Plex Sans Arabic', 'Cairo', sans-serif;
   font-feature-settings: "ss01", "cv11";
   text-rendering: optimizeLegibility;
   transition: background-color .4s var(--pm-ease), color .4s var(--pm-ease);
 }
+
 html.dark body {
-  background-color: #060e1f;
+  background-color: #040916;
   background-image:
-    radial-gradient(1100px 520px at 100% -10%, rgba(0, 128, 255, .16), transparent 60%),
-    radial-gradient(900px 420px at -10% 110%, rgba(0, 255, 134, .07), transparent 60%);
+    radial-gradient(1200px 580px at 90% -10%, rgba(0, 128, 255, .16), transparent 60%),
+    radial-gradient(900px 460px at 5% 110%, rgba(0, 255, 134, .07), transparent 60%);
   color: var(--pm-ink);
 }
 
@@ -57,85 +62,300 @@ html.dark body {
 h1, h2, h3 { letter-spacing: -.015em; line-height: 1.25; }
 .font-black { letter-spacing: -.02em; }
 .text-2xl.font-black, .text-3xl.font-black { font-variant-numeric: tabular-nums; }
-.font-mono { font-variant-numeric: tabular-nums; }
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-variant-numeric: tabular-nums;
+}
 
-/* ---------- Focus (a11y) ---------- */
 :where(button, a, [onclick], select, input, textarea):focus-visible {
-  outline: 2px solid var(--pm-brand) !important;
+  outline: 2px solid var(--pm-cyan) !important;
   outline-offset: 2px;
   border-radius: 12px;
 }
 
-/* ---------- Cards: depth + interactive lift ---------- */
-.rounded-2xl.bg-white, .rounded-3xl.bg-white, .rounded-xl.bg-white {
-  border-color: var(--pm-line) !important;
-  box-shadow: var(--pm-shadow-md) !important;
-  transition: transform .35s var(--pm-ease), box-shadow .35s var(--pm-ease), border-color .25s ease, background-color .4s var(--pm-ease);
-}
-.rounded-2xl.bg-white[onclick], .rounded-2xl.bg-white.cursor-pointer { position: relative; overflow: hidden; }
-.rounded-2xl.bg-white[onclick]::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
-  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(0, 128, 255, .10), transparent 45%);
-  transition: opacity .3s ease;
-}
-.rounded-2xl.bg-white[onclick]:hover::before { opacity: 1; }
-@media (hover: hover) {
-  .rounded-2xl.bg-white[onclick]:hover, .rounded-2xl.bg-white.cursor-pointer:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--pm-shadow-lg), 0 0 0 1px var(--pm-glow) !important;
+/* ---------- Radical Desktop Layout: Floating Top Command Bar ---------- */
+@media (min-width: 1024px) {
+  #staffView {
+    flex-direction: column !important;
+  }
+  #staffSidebar {
+    position: sticky !important;
+    top: 12px !important;
+    width: calc(100% - 3rem) !important;
+    max-width: 1440px !important;
+    height: auto !important;
+    margin: 12px auto 0 auto !important;
+    border-radius: 22px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 10px 18px !important;
+    gap: 14px !important;
+    transform: none !important;
+    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .1) !important;
+  }
+  #staffSidebar > div:first-child {
+    display: flex !important;
+    align-items: center !important;
+    gap: 16px !important;
+    overflow: visible !important;
+    flex: 1 1 auto !important;
+  }
+  #staffSidebar > div:first-child > div:first-child {
+    padding: 0 !important;
+    border-bottom: none !important;
+  }
+  #staffNav {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    flex-wrap: wrap !important;
+  }
+  #staffNav .staff-nav-btn {
+    width: auto !important;
+    padding: 7px 12px !important;
+    border-radius: 9999px !important;
+    font-size: 12px !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+  }
+  #staffSidebar > div:nth-child(2) {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 0 !important;
+    border-top: none !important;
+    background: transparent !important;
+  }
+  #staffSidebar > div:nth-child(2) > div:first-child {
+    margin-bottom: 0 !important;
+    padding-left: 10px !important;
+    border-left: 1px solid rgba(255, 255, 255, .12) !important;
+  }
+  #staffSidebar > div:nth-child(2) > div:nth-child(2) {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 6px !important;
+  }
+  #staffSidebar > div:nth-child(2) > div:nth-child(2) button {
+    width: auto !important;
+    padding: 7px 12px !important;
+    border-radius: 9999px !important;
+    white-space: nowrap !important;
+  }
+  #staffSidebar > div:nth-child(2) > div:nth-child(2) button span {
+    display: none;
+  }
+  #staffSidebar > div:nth-child(3) {
+    display: none !important;
+  }
+  #staffView > div.flex-1 {
+    max-width: 1488px;
+    width: 100%;
+    margin: 0 auto;
   }
 }
 
-/* ---------- Bento: KPI grid gets hero tile + rhythm ---------- */
-#dashKpiGrid > .grid:first-child { gap: 14px; }
+/* ---------- Navigation Pill Glow ---------- */
+#staffNav .staff-nav-btn {
+  position: relative;
+  transition: all .24s var(--pm-ease);
+}
+#staffNav .staff-nav-btn.bg-se-mid-blue {
+  background: linear-gradient(135deg, #0080FF 0%, #32C2FF 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 22px -8px rgba(0, 128, 255, .75), inset 0 1px 0 rgba(255, 255, 255, .28) !important;
+}
+#staffNav .staff-nav-btn:not(.bg-se-mid-blue):hover {
+  background: rgba(255, 255, 255, .09);
+}
+
+/* ---------- Exclusive Editorial Cards ---------- */
+.rounded-2xl.bg-white, .rounded-3xl.bg-white, .rounded-xl.bg-white {
+  border-color: var(--pm-line) !important;
+  box-shadow: var(--pm-shadow-md) !important;
+  border-radius: 22px !important;
+  transition: transform .35s var(--pm-ease), box-shadow .35s var(--pm-ease), border-color .25s ease, background-color .4s var(--pm-ease);
+}
+.rounded-2xl.bg-white[onclick], .rounded-2xl.bg-white.cursor-pointer {
+  position: relative;
+  overflow: hidden;
+}
+.rounded-2xl.bg-white[onclick]::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 0%), rgba(16, 185, 129, .14), transparent 46%);
+  transition: opacity .3s ease;
+}
+.rounded-2xl.bg-white[onclick]:hover::before { opacity: 1; }
+
+@media (hover: hover) {
+  .rounded-2xl.bg-white[onclick]:hover, .rounded-2xl.bg-white.cursor-pointer:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--pm-shadow-lg), 0 0 0 1px rgba(16, 185, 129, .35) !important;
+  }
+}
+
+/* ---------- Bento KPI Grid + Emerald Gold Hero Tile ---------- */
+#dashKpiGrid > .grid:first-child { gap: 16px; }
 @media (min-width: 1280px) {
-  #dashKpiGrid > .grid:first-child { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(118px, auto); }
-  #dashKpiGrid > .grid:first-child > div:first-child { grid-column: span 2; grid-row: span 1; }
-  #dashKpiGrid > .grid:first-child > div:first-child .text-2xl { font-size: 2.25rem; line-height: 1.1; }
+  #dashKpiGrid > .grid:first-child {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(126px, auto);
+  }
+  #dashKpiGrid > .grid:first-child > div:first-child {
+    grid-column: span 2;
+    grid-row: span 1;
+  }
+  #dashKpiGrid > .grid:first-child > div:first-child .text-2xl {
+    font-size: 2.4rem;
+    line-height: 1.08;
+  }
 }
+
 #dashKpiGrid > .grid:first-child > div:first-child {
-  background: linear-gradient(140deg, #001F5E 0%, #0027B9 55%, #0080FF 100%) !important;
-  border-color: transparent !important; color: #fff;
+  background:
+    radial-gradient(240px 180px at 15% 15%, rgba(50, 194, 255, .30), transparent 70%),
+    linear-gradient(135deg, #00183A 0%, #0027B9 52%, #0080FF 100%) !important;
+  border-color: rgba(50, 194, 255, .35) !important;
+  color: #fff;
+  box-shadow: 0 22px 44px -18px rgba(0, 39, 185, .65), inset 0 1px 0 rgba(255, 255, 255, .22) !important;
 }
-#dashKpiGrid > .grid:first-child > div:first-child :is(p, .text-se-dark-blue, .text-slate-500) { color: rgba(255,255,255,.92) !important; }
-#dashKpiGrid > .grid:first-child > div:first-child > div:first-child > div:last-child { background: rgba(255,255,255,.14) !important; color: #fff !important; backdrop-filter: blur(6px); }
+#dashKpiGrid > .grid:first-child > div:first-child :is(p, .text-se-dark-blue, .text-slate-500) {
+  color: rgba(255, 255, 255, .92) !important;
+}
+#dashKpiGrid > .grid:first-child > div:first-child > div:first-child > div:last-child {
+  background: rgba(255, 255, 255, .14) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, .22);
+  backdrop-filter: blur(8px);
+}
 #dashKpiGrid > .grid:first-child > div:first-child::after {
-  content: ""; position: absolute; inset: auto -10% -40% auto; width: 70%; height: 120%; pointer-events: none;
+  content: ""; position: absolute; inset: auto -10% -42% auto; width: 72%; height: 125%; pointer-events: none;
   background: radial-gradient(closest-side, rgba(0, 255, 134, .28), transparent);
 }
 
-/* ---------- Buttons ---------- */
-button { transition: transform .2s var(--pm-ease), box-shadow .25s var(--pm-ease), background-color .2s ease, color .2s ease, border-color .2s ease; }
+/* ---------- Buttons & Shimmer CTA ---------- */
+button {
+  transition: transform .2s var(--pm-ease), box-shadow .25s var(--pm-ease), background-color .2s ease, color .2s ease, border-color .2s ease;
+}
 @media (hover: hover) {
-  button.bg-se-mid-blue:hover, button.bg-se-dark-blue:hover, button.bg-se-blue:hover { transform: translateY(-1px); box-shadow: 0 12px 26px -12px var(--pm-glow); }
+  button.bg-se-mid-blue:hover, button.bg-se-dark-blue:hover, button.bg-se-blue:hover, .se-cta-shimmer:hover {
+    transform: translateY(-1.5px);
+    box-shadow: 0 14px 28px -12px var(--pm-glow);
+  }
 }
 button:active:not(:disabled) { transform: translateY(0) scale(.98); }
-button:disabled { cursor: not-allowed; opacity: .6; }
+button:disabled { cursor: not-allowed; opacity: .58; }
 
-/* ---------- Glass (selective: header, modals, toasts) ---------- */
+.se-cta-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.se-cta-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(120%);
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, .24) 50%, transparent 75%);
+  transition: transform .65s var(--pm-ease);
+  pointer-events: none;
+}
+.se-cta-shimmer:hover::after {
+  transform: translateX(-120%);
+}
+
+/* ---------- Glass Surfaces ---------- */
 .se-header-bar {
   background: var(--pm-glass) !important;
-  backdrop-filter: blur(16px) saturate(160%);
-  box-shadow: 0 1px 0 var(--pm-line), 0 10px 30px -24px rgba(0, 31, 94, .5) !important;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 0 var(--pm-line), 0 12px 32px -22px rgba(6, 78, 59, .22) !important;
 }
-[id$="Modal"].fixed { backdrop-filter: blur(6px); }
-[id$="Modal"] > div:not(.hidden) { animation: pmModalIn .38s var(--pm-ease) both; }
-#toastContainer > * { backdrop-filter: blur(12px) saturate(150%); animation: pmToastIn .4s var(--pm-ease) both; }
+[id$="Modal"].fixed {
+  backdrop-filter: blur(10px) saturate(140%);
+}
+[id$="Modal"] > div:not(.hidden) {
+  animation: pmModalIn .38s var(--pm-ease) both;
+  box-shadow: 0 32px 80px -24px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .2) !important;
+}
+#toastContainer > * {
+  backdrop-filter: blur(14px) saturate(160%);
+  animation: pmToastIn .4s var(--pm-ease) both;
+  box-shadow: 0 16px 36px -14px rgba(0, 0, 0, .35) !important;
+}
 
 /* ---------- Tables ---------- */
-table thead th { position: sticky; top: 0; z-index: 1; }
-table tbody tr { transition: background-color .18s ease; }
-@media (hover: hover) { table tbody tr:hover { background-color: rgba(0, 128, 255, .05); } }
+table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  backdrop-filter: blur(8px);
+}
+table tbody tr {
+  transition: background-color .18s ease;
+}
+@media (hover: hover) {
+  table tbody tr:hover {
+    background-color: rgba(16, 185, 129, .055);
+  }
+}
 
-/* ---------- Inputs ---------- */
-input, select, textarea { transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease; }
+/* ---------- Inputs & Selects ---------- */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:focus {
+  border-color: var(--pm-brand) !important;
+  box-shadow: 0 0 0 3.5px rgba(16, 185, 129, .16) !important;
+}
 
-/* ---------- Section / page transitions ---------- */
-.pm-enter { animation: pmEnter .5s var(--pm-ease) both; }
-.pm-reveal { opacity: 0; transform: translateY(14px); }
-.pm-reveal.pm-in { opacity: 1; transform: none; transition: opacity .6s var(--pm-ease), transform .6s var(--pm-ease); transition-delay: var(--pm-delay, 0ms); }
+/* ---------- Instant Custom Tooltips (Light & Dark) ---------- */
+.se-tip-btn {
+  position: relative;
+}
+@media (min-width: 1024px) {
+  .se-tip-btn[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 90;
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid rgba(15, 23, 42, .12);
+    box-shadow: 0 10px 25px -8px rgba(0, 0, 0, .28);
+    transition: opacity .15s ease, transform .15s ease;
+  }
+  html.dark .se-tip-btn[data-tooltip]::after {
+    background: #142029;
+    color: #f8fafc;
+    border: 1px solid rgba(16, 185, 129, .32);
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, .75);
+  }
+  .se-tip-btn[data-tooltip]:hover::after,
+  .se-tip-btn[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
 
-/* Guarantee KPI cards, charts, and indicators are never hidden by reveal */
+/* ---------- Section Transitions (0ms Instant) ---------- */
+.pm-enter { animation: none; }
+.pm-reveal, .pm-reveal.pm-in {
+  opacity: 1;
+  transform: none;
+}
+
 #dashKpiGrid,
 #dashKpiGrid *,
 #sec_dashboard canvas,
@@ -144,9 +364,18 @@ canvas {
   visibility: visible !important;
 }
 
-@keyframes pmEnter { from { opacity: 0; transform: translateY(10px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes pmModalIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes pmToastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes pmEnter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pmModalIn {
+  from { opacity: 0; transform: translateY(14px) scale(.975); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pmToastIn {
+  from { opacity: 0; transform: translateY(-8px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
 
 /* ---------- Skeletons ---------- */
 .pm-skeleton {
@@ -165,29 +394,52 @@ canvas { transition: opacity .5s var(--pm-ease); }
 .pm-chart-wrap { position: relative; }
 .pm-chart-wrap > .pm-skeleton { position: absolute; inset: 0; }
 
-/* ---------- Theme toggle ---------- */
+/* ---------- Floating Theme Capsule ---------- */
 #pmThemeToggle {
-  position: fixed; bottom: 20px; left: 20px; z-index: 70;
-  width: 46px; height: 46px; border-radius: 999px; display: grid; place-items: center;
-  background: var(--pm-glass); color: var(--pm-ink);
-  border: 1px solid var(--pm-glass-line);
-  backdrop-filter: blur(14px) saturate(160%);
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 70;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--pm-glass);
+  color: var(--pm-ink);
+  border: 1px solid var(--pm-line-strong);
+  backdrop-filter: blur(18px) saturate(170%);
   box-shadow: var(--pm-shadow-lg);
 }
-#pmThemeToggle:hover { transform: translateY(-2px) rotate(-8deg); }
-#pmThemeToggle svg { width: 20px; height: 20px; }
+#pmThemeToggle:hover {
+  transform: translateY(-2px);
+  border-color: var(--pm-cyan);
+  box-shadow: var(--pm-shadow-lg), 0 0 0 1px var(--pm-cyan);
+}
+#pmThemeToggle svg { width: 17px; height: 17px; color: var(--pm-brand); }
+html.dark #pmThemeToggle svg { color: var(--pm-cyan); }
 @media print { #pmThemeToggle { display: none !important; } }
 
 /* ---------- Scrollbar ---------- */
-html.dark ::-webkit-scrollbar-track { background: #0a1427; }
-html.dark ::-webkit-scrollbar-thumb { background: #22375f; }
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, .3); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(16, 185, 129, .5); }
+html.dark ::-webkit-scrollbar-track { background: #090d11; }
+html.dark ::-webkit-scrollbar-thumb { background: #1e2d38; }
 
 /* =====================================================================
-   Dark mode remaps of utility colors used throughout the markup
+   Dark mode remaps
    ===================================================================== */
-html.dark :is(.bg-white, .bg-surface) { background-color: var(--pm-surface) !important; }
-html.dark :is(.bg-slate-50, .bg-slatebg, .bg-surface-muted, .bg-se-extra-dark-blue-05) { background-color: var(--pm-surface-2) !important; }
-html.dark :is(.bg-slate-100, .bg-slate-200, .bg-se-extra-dark-blue-10) { background-color: var(--pm-surface-3) !important; }
+html.dark :is(.bg-white, .bg-surface),
+html.dark [class*="bg-white/"] { background-color: var(--pm-surface) !important; }
+html.dark :is(.bg-slate-50, .bg-slatebg, .bg-surface-muted, .bg-se-extra-dark-blue-05),
+html.dark [class*="bg-slate-50/"] { background-color: var(--pm-surface-2) !important; }
+html.dark :is(.bg-slate-100, .bg-slate-200, .bg-se-extra-dark-blue-10),
+html.dark [class*="bg-slate-100/"] { background-color: var(--pm-surface-3) !important; }
 html.dark :is(.text-se-dark-blue, .text-se-extra-dark-blue, .text-slate-900, .text-slate-800, .text-text-primary, .text-navy-900) { color: var(--pm-ink) !important; }
 html.dark :is(.text-slate-700, .text-slate-600) { color: var(--pm-ink-2) !important; }
 html.dark :is(.text-slate-500, .text-slate-400) { color: var(--pm-ink-3) !important; }
@@ -195,23 +447,22 @@ html.dark :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-b
 html.dark :is(.divide-slate-100, .divide-slate-200) > * + * { border-color: var(--pm-line) !important; }
 html.dark :is(input, select, textarea) { background-color: var(--pm-surface-2) !important; color: var(--pm-ink) !important; border-color: var(--pm-line-strong) !important; }
 html.dark :is(input, textarea)::placeholder { color: var(--pm-ink-3); }
-html.dark option { background: #0d1830; color: var(--pm-ink); }
+html.dark option { background: #0e1419; color: var(--pm-ink); }
 html.dark table thead :is(tr, th) { background-color: var(--pm-surface-3) !important; color: var(--pm-ink-2) !important; }
-html.dark table tbody tr:hover { background-color: rgba(50, 194, 255, .06) !important; }
-html.dark [class*="bg-emerald-50"], html.dark [class*="bg-green-50"] { background-color: rgba(0, 180, 118, .14) !important; }
-html.dark [class*="bg-amber-50"], html.dark [class*="bg-orange-50"], html.dark [class*="bg-yellow-50"] { background-color: rgba(239, 155, 0, .14) !important; }
-html.dark [class*="bg-red-50"], html.dark [class*="bg-rose-50"] { background-color: rgba(225, 0, 84, .14) !important; }
-html.dark [class*="bg-blue-50"], html.dark [class*="bg-sky-50"], html.dark .bg-accent-50, html.dark .bg-navy-50 { background-color: rgba(0, 128, 255, .14) !important; }
-html.dark .bg-se-navy-50 { background-color: rgba(56, 189, 248, .15) !important; color: #38bdf8 !important; }
-html.dark #dashActiveFilterHint { color: #38bdf8 !important; }
+html.dark table tbody tr:hover { background-color: rgba(16, 185, 129, .08) !important; }
+html.dark [class*="bg-emerald-50"], html.dark [class*="bg-green-50"] { background-color: rgba(16, 185, 129, .15) !important; }
+html.dark [class*="bg-amber-50"], html.dark [class*="bg-orange-50"], html.dark [class*="bg-yellow-50"] { background-color: rgba(245, 158, 11, .15) !important; }
+html.dark [class*="bg-red-50"], html.dark [class*="bg-rose-50"] { background-color: rgba(225, 29, 72, .15) !important; }
+html.dark [class*="bg-blue-50"], html.dark [class*="bg-sky-50"], html.dark .bg-accent-50, html.dark .bg-navy-50 { background-color: rgba(16, 185, 129, .15) !important; }
+html.dark .bg-se-navy-50 { background-color: rgba(52, 211, 153, .16) !important; color: #34D399 !important; }
+html.dark #dashActiveFilterHint { color: #34D399 !important; }
 html.dark #dashActiveFilterHint b { color: #ffffff !important; }
 html.dark #workTypesTotalCenter { color: #ffffff !important; }
-html.dark .text-se-mid-blue { color: #38bdf8 !important; }
+html.dark .text-se-mid-blue { color: #34D399 !important; }
 html.dark .text-slate-400 { color: #94a3b8 !important; }
 html.dark .text-slate-500 { color: #cbd5e1 !important; }
 html.dark .text-2xl.font-black, html.dark .text-3xl.font-black { color: #ffffff !important; }
-html.dark .se-header-bar::after { opacity: .7; }
-/* print & PDF exports always render light */
+html.dark .se-header-bar::after { opacity: .85; }
 html.dark #printArea, html.dark #printArea * { color: #000 !important; background: transparent !important; }
 
 /* ---------- Reduced motion ---------- */

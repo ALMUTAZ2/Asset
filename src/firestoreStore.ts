@@ -200,14 +200,14 @@ export function sanitizeOneDriveSettings(s: OneDriveCloudSettings): {
   connectedUser: string;
   updatedAt: string;
 } {
-  // Store appSecret and refreshToken in dedicated fields (unlimited length)
-  // Also keep legacy tenantId field as 'dropbox' for Firestore rules compatibility
+  // Secrets (API tokens / appSecret / refreshToken) stay strictly on the local server
+  // and are never persisted in Firestore or exposed to the browser.
   return {
-    clientId: trunc(s.clientId, 256),
-    appSecret: trunc(s.appSecret || '', 512),
-    refreshToken: trunc(s.refreshToken || '', 1024),
+    clientId: '',
+    appSecret: '',
+    refreshToken: '',
     tenantId: 'dropbox',
-    baseFolder: trunc(s.baseFolder || '/Apps/Invoice Tracker – Asset Receiving', 256),
+    baseFolder: trunc(s.baseFolder || 'Asset', 256),
     connectedUser: trunc(s.connectedUser, 150),
     updatedAt: trunc(s.updatedAt || new Date().toISOString(), 64),
   };
@@ -239,7 +239,7 @@ export function parseDropboxFromFirestore(data: any): DropboxCloudSettings {
     accessToken: '',
     tokenExpiresAt: 0,
     tenantId: String(data?.tenantId || 'dropbox'),
-    baseFolder: String(data?.baseFolder || '/Apps/Invoice Tracker – Asset Receiving'),
+    baseFolder: String(data?.baseFolder || 'Asset'),
     connectedUser: String(data?.connectedUser || ''),
     updatedAt: String(data?.updatedAt || ''),
   };
@@ -560,6 +560,43 @@ export async function fsCreateContractor(c: ContractorRecord, pin: string): Prom
     await setDoc(doc(db, 'contractors', clean.id), clean);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fsUpdateStaffPassword(
+  username: string,
+  password: string,
+  fallbackUser?: StaffUser
+): Promise<void> {
+  const safeUsername = sanitizeId(username).toLowerCase();
+  const apiRes = await tryPostSecureApi('/api/admin/records', {
+    action: 'update-staff-password',
+    username: safeUsername,
+    password,
+  });
+  if (apiRes === 'ok') return;
+
+  const path = `staff_users/${safeUsername}`;
+  const ref = doc(db, 'staff_users', safeUsername);
+  const now = new Date().toISOString();
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        password: trunc(password, 128),
+        updatedAt: now,
+      });
+    } else if (fallbackUser) {
+      const clean = sanitizeStaffPayload({
+        ...fallbackUser,
+        username: safeUsername,
+        password,
+        updatedAt: now,
+      });
+      await setDoc(ref, clean);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

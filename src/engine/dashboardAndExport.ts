@@ -1173,7 +1173,7 @@ export function createDashboardAndExportController(ctx: DashboardExportContext) 
       'ملاحظة': String(i.note || ''),
       'حالة التنفيذ': String(i.quality || ''),
       'عدد الصور': (i.photos && i.photos.length) || 0,
-      'مسار صور Dropbox':
+      'مسار الأرشفة السحابية':
         i.photos && i.photos.length
           ? i.photos.map((p) => p.oneDrivePath).join(' | ').slice(0, 30000)
           : '',

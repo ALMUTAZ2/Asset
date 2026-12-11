@@ -50,7 +50,7 @@ function setTheme(dark: boolean, btn?: HTMLElement) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#060e1f' : '#001F5E');
   try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* */ }
   if (btn) {
-    btn.innerHTML = dark ? SUN : MOON;
+    btn.innerHTML = (dark ? SUN : MOON) + `<span>${dark ? 'الوضع النهاري' : 'الوضع الليلي'}</span>`;
     btn.setAttribute('aria-label', dark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن');
     btn.title = btn.getAttribute('aria-label')!;
   }
@@ -153,7 +153,6 @@ function initSpotlight() {
 /* ---------------- Observers ---------------- */
 function scan(root: ParentNode) {
   root.querySelectorAll<HTMLElement>('#dashKpiGrid .text-2xl.font-black, #staffTableCount, #staffTableBannerCount').forEach(animateCounter);
-  revealTargets(root);
 }
 
 export function initPremiumUX(): () => void {
@@ -166,14 +165,10 @@ export function initPremiumUX(): () => void {
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
       const t = m.target as HTMLElement;
-      if (m.type === 'attributes' && m.attributeName === 'class') {
-        const old = m.oldValue || '';
-        if (old.split(/\s+/).includes('hidden') && !t.classList.contains('hidden')
-            && (/^(sec_|.*View$)/.test(t.id))) playEnter(t);
-      } else if (m.type === 'childList' && m.addedNodes.length) {
-        pending.add(t);
-      } else if (m.type === 'characterData' && t.parentElement) {
-        pending.add(t.parentElement);
+      if (m.type === 'childList' && m.addedNodes.length) {
+        if (t.id === 'dashKpiGrid' || t.closest?.('#dashKpiGrid')) {
+          pending.add(t);
+        }
       }
     }
     if (pending.size && !raf) {
@@ -184,7 +179,7 @@ export function initPremiumUX(): () => void {
       });
     }
   });
-  mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  mo.observe(document.body, { subtree: true, childList: true });
   scan(document);
 
   const onMotion = () => applyChartTheme();

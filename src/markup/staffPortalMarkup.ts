@@ -5,12 +5,25 @@ export const STAFF_VIEW_MARKUP = `
       <div id="sidebarOverlay" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-se-extra-dark-blue/50 z-40 lg:hidden"></div>
 
       <!-- Staff Sidebar -->
-      <aside id="staffSidebar" class="fixed lg:sticky top-0 right-0 h-screen w-72 se-sidebar-gradient text-white flex flex-col justify-between z-50 translate-x-full lg:translate-x-0 transition-transform duration-300 shadow-2xl shrink-0">
+      <aside id="staffSidebar" class="fixed lg:sticky top-0 lg:top-3 right-0 h-screen lg:h-[calc(100vh-1.5rem)] lg:my-3 lg:mr-3 lg:rounded-3xl w-72 se-sidebar-gradient text-white flex flex-col justify-between z-50 translate-x-full lg:translate-x-0 transition-transform duration-300 shadow-2xl shrink-0 overflow-hidden lg:overflow-visible">
         <div class="overflow-y-auto">
           <div class="p-5 border-b border-white/10 flex items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-se-mid-blue flex items-center justify-center shadow">
-                <i data-lucide="zap" class="w-5 h-5 text-white"></i>
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0080FF] via-[#32C2FF] to-[#00FF86] p-[1.5px] shadow-lg shadow-[#0080FF]/30">
+                <div class="w-full h-full rounded-[10px] bg-[#00183A] flex items-center justify-center">
+                  <svg viewBox="0 0 100 100" class="w-6 h-6" fill="none">
+                    <defs>
+                      <linearGradient id="navLogoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#0055ff"/>
+                        <stop offset="55%" stop-color="#00c2ff"/>
+                        <stop offset="100%" stop-color="#38ef7d"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M50 8 L86 84 L68 84 L57 58 L43 58 L32 84 L14 84 Z" fill="url(#navLogoGrad)"/>
+                    <path d="M50 25 L61 50 L39 50 Z" fill="#00183A"/>
+                    <path d="M53 36 L43 54 L52 54 L46 72 L61 50 L52 50 Z" fill="#ffffff"/>
+                  </svg>
+                </div>
               </div>
               <div>
                 <h1 class="text-sm font-extrabold leading-tight">إدارة الفواتير</h1>
@@ -35,13 +48,13 @@ export const STAFF_VIEW_MARKUP = `
               <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i>
               <span>التقارير والتصدير الكامل</span>
             </button>
-            <button onclick="switchStaffSection('users')" data-sec="users" class="staff-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition text-slate-300 hover:bg-white/10 hover:text-white">
+            <button onclick="switchStaffSection('users')" data-sec="users" class="staff-nav-btn hidden w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition text-slate-300 hover:bg-white/10 hover:text-white">
               <i data-lucide="users-cog" class="w-4 h-4"></i>
               <span>إدارة الصلاحيات والمستخدمين</span>
             </button>
-            <button onclick="switchStaffSection('onedrive')" data-sec="onedrive" class="staff-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition text-slate-300 hover:bg-white/10 hover:text-white">
+            <button onclick="switchStaffSection('onedrive')" data-sec="onedrive" class="staff-nav-btn hidden w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition text-slate-300 hover:bg-white/10 hover:text-white">
               <i data-lucide="cloud" class="w-4 h-4"></i>
-              <span>الأرشفة السحابية Dropbox</span>
+              <span>الأرشفة السحابية</span>
             </button>
           </nav>
         </div>
@@ -55,13 +68,17 @@ export const STAFF_VIEW_MARKUP = `
             </div>
           </div>
           <div class="space-y-1.5">
-            <button onclick="openResetPasswordModal()" class="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-se-mid-blue text-xs font-bold text-slate-200 hover:text-white flex items-center justify-center gap-2 transition border border-white/10">
+            <button onclick="openResetPasswordModal()" data-tooltip="إعادة تعيين كلمة المرور" title="إعادة تعيين كلمة المرور" aria-label="إعادة تعيين كلمة المرور" class="se-tip-btn w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-se-mid-blue text-xs font-bold text-slate-200 hover:text-white flex items-center justify-center gap-2 transition border border-white/10">
               <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
               <span>إعادة تعيين كلمة المرور</span>
             </button>
-            <button onclick="logout()" class="w-full py-2.5 px-3 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-bold text-white flex items-center justify-center gap-2 transition">
+            <button onclick="logout()" data-tooltip="تسجيل الخروج" title="تسجيل الخروج" aria-label="تسجيل الخروج" class="se-tip-btn w-full py-2.5 px-3 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-bold text-white flex items-center justify-center gap-2 transition">
               <i data-lucide="log-out" class="w-4 h-4"></i>
               <span>تسجيل الخروج</span>
+            </button>
+            <button onclick="exitPlatformApp()" data-tooltip="إغلاق البرنامج بالكامل" title="إغلاق البرنامج بالكامل" aria-label="إغلاق البرنامج بالكامل" class="se-tip-btn w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600 border border-rose-400/30 text-xs font-bold text-rose-100 hover:text-white flex items-center justify-center gap-2 transition">
+              <i data-lucide="power" class="w-4 h-4"></i>
+              <span>إغلاق البرنامج بالكامل</span>
             </button>
           </div>
         </div>
@@ -73,7 +90,7 @@ export const STAFF_VIEW_MARKUP = `
       <!-- Staff Main Content -->
       <div class="flex-1 flex flex-col min-w-0">
         <!-- Top Bar -->
-        <header class="bg-white se-header-bar border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <header class="bg-white se-header-bar border-b border-slate-200 lg:mx-6 lg:mt-3 lg:rounded-2xl lg:border sticky top-0 lg:top-3 z-30 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
           <div class="flex min-w-0 items-center gap-3">
             <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 text-se-dark-blue" aria-label="فتح القائمة">
               <i data-lucide="menu" class="w-5 h-5"></i>
@@ -90,7 +107,33 @@ export const STAFF_VIEW_MARKUP = `
         <main class="p-4 sm:p-6 flex-1 space-y-6">
 
           <!-- ========== MODULE 1: EXECUTIVE DASHBOARD ========== -->
-          <div id="sec_dashboard" class="space-y-6 animate-fade-up">
+          <div id="sec_dashboard" class="space-y-6">
+            <!-- Saudi Energy Executive Command Hero Banner -->
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-l from-[#001F5E] via-[#00183A] to-[#001029] text-white p-5 sm:p-7 shadow-xl border border-[#32C2FF]/25">
+              <div class="absolute -top-20 -left-20 w-64 h-64 bg-[#0080FF]/25 rounded-full blur-3xl pointer-events-none"></div>
+              <div class="absolute -bottom-20 -right-20 w-64 h-64 bg-[#00FF86]/15 rounded-full blur-3xl pointer-events-none"></div>
+              <div class="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-[#32C2FF]/25 text-[11px] font-bold text-[#32C2FF] mb-2">
+                    <span class="w-2 h-2 rounded-full bg-[#00FF86] animate-pulse"></span>
+                    <span>مركز القيادة التنفيذي · الشركة السعودية للطاقة</span>
+                  </div>
+                  <h3 class="text-xl sm:text-2xl font-black tracking-tight">نظرة شاملة على فواتير الصيانة والطوارئ</h3>
+                  <p class="text-xs sm:text-sm text-slate-300 mt-1">متابعة لحظية لمؤشرات الأداء، الالتزام باتفاقيات SLA، واعتمادات المقاولين</p>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <button type="button" onclick="switchStaffSection('invoices')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-extrabold text-white transition flex items-center gap-2">
+                    <i data-lucide="file-check-2" class="w-4 h-4 text-[#00FF86]"></i>
+                    <span>مراجعة الفواتير</span>
+                  </button>
+                  <button type="button" onclick="exportDashboardPdf()" class="se-cta-shimmer px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#0080FF] to-[#0027B9] text-xs font-extrabold text-white shadow-lg shadow-[#0080FF]/30 transition flex items-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>تقرير تنفيذي PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <!-- Dashboard Filters & Filtered Export Bar -->
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col gap-3">
               <div class="flex flex-wrap items-center gap-3">
@@ -119,7 +162,7 @@ export const STAFF_VIEW_MARKUP = `
                   <span>نطاق التصدير الحالي: كافة البيانات (بدون تصفية)</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" onclick="exportDashboardPdf()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white text-xs font-extrabold shadow-sm transition">
+                  <button type="button" onclick="exportDashboardPdf()" class="se-cta-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-l from-[#0080FF] to-[#0027B9] text-white text-xs font-extrabold shadow-md shadow-[#0080FF]/20 transition">
                     <i data-lucide="file-text" class="w-4 h-4"></i>
                     <span>تصدير Dashboard PDF</span>
                   </button>
@@ -325,7 +368,7 @@ export const STAFF_VIEW_MARKUP = `
                       <th class="py-3 px-2.5 bg-slate-100">المدة</th>
                       <th class="py-3 px-2.5 bg-slate-100">التصنيف</th>
                       <th class="py-3 px-2.5 bg-slate-100">المرفقات</th>
-                      <th class="py-3 px-2.5 bg-slate-100">الحالة</th>
+                      <th class="py-3 px-2 w-[135px] max-w-[135px] text-center bg-slate-100">الحالة</th>
                       <th class="py-3 px-2.5 text-center bg-slate-100">إجراءات</th>
                     </tr>
                   </thead>
@@ -364,7 +407,7 @@ export const STAFF_VIEW_MARKUP = `
                   </div>
                   <h3 class="text-lg font-extrabold text-se-dark-blue">تصدير قاعدة البيانات والتقارير إلى Excel</h3>
                   <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                    ينشئ ملف إكسل حقيقي يحتوي على 3 أوراق: (1) الفواتير التفصيلية مع روابط OneDrive، (2) ملخص أداء المقاولين ونوع العمل، (3) سجل ملاحظات التأخير.
+                    ينشئ ملف إكسل حقيقي يحتوي على 3 أوراق: (1) الفواتير التفصيلية مع روابط الأرشفة السحابية، (2) ملخص أداء المقاولين ونوع العمل، (3) سجل ملاحظات التأخير.
                   </p>
                 </div>
                 <button onclick="exportFullExcel()" class="w-full sm:w-auto self-start px-5 py-3 rounded-xl bg-se-tertiary-green hover:bg-se-tertiary-green/90 text-white text-sm font-extrabold shadow transition flex items-center gap-2">
@@ -411,7 +454,7 @@ export const STAFF_VIEW_MARKUP = `
                 <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 class="text-base font-extrabold text-se-dark-blue">إدارة حسابات المقاولين (31 مقاولاً)</h3>
-                    <p class="text-xs text-slate-500">تعديل الرقم السري، تفعيل أو إيقاف الدخول، وإضافة مقاول جديد — محفوظ مباشرة في Firestore</p>
+                    <p class="text-xs text-slate-500">تعديل الرقم السري، تفعيل أو إيقاف الدخول، وإضافة مقاول جديد</p>
                   </div>
                   <button onclick="addNewContractorPrompt()" class="px-3.5 py-2 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white text-xs font-bold flex items-center gap-1.5">
                     <i data-lucide="plus" class="w-4 h-4"></i>
@@ -441,7 +484,7 @@ export const STAFF_VIEW_MARKUP = `
               <div class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
                 <div class="p-5 border-b border-slate-100">
                   <h3 class="text-base font-extrabold text-se-dark-blue">حسابات موظفي القسم والصلاحيات</h3>
-                  <p class="text-xs text-slate-500">إضافة موظف جديد وتعديل مستوى الصلاحية — متزامن لحظياً مع Firestore</p>
+                  <p class="text-xs text-slate-500">إضافة موظف جديد وتعديل مستوى الصلاحية</p>
                 </div>
                 <form onsubmit="addStaffUser(event)" class="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-2 gap-2.5">
                   <input type="text" id="newStaffName" required placeholder="الاسم الكامل" class="rounded-lg border border-slate-300 bg-white py-2 px-2.5 text-xs font-semibold outline-none" />
@@ -456,7 +499,7 @@ export const STAFF_VIEW_MARKUP = `
                     إضافة حساب موظف
                   </button>
                 </form>
-                <div class="overflow-y-auto flex-1 max-h-72">
+                <div class="overflow-x-auto overflow-y-auto flex-1 max-h-72">
                   <table class="w-full text-xs text-right">
                     <thead class="bg-slate-50 text-slate-600 font-extrabold">
                       <tr>
@@ -464,7 +507,7 @@ export const STAFF_VIEW_MARKUP = `
                         <th class="py-2.5 px-3">المستخدم</th>
                         <th class="py-2.5 px-3">كلمة المرور / PIN</th>
                         <th class="py-2.5 px-3">الصلاحية</th>
-                        <th class="py-2.5 px-3 text-center">حذف</th>
+                        <th class="py-2.5 px-3 text-center">إجراء</th>
                       </tr>
                     </thead>
                     <tbody id="staffUsersBody" class="divide-y divide-slate-100"></tbody>
@@ -489,7 +532,8 @@ export const STAFF_VIEW_MARKUP = `
                       <th class="py-2.5 px-4">الوقت والتاريخ</th>
                       <th class="py-2.5 px-4">المستخدم</th>
                       <th class="py-2.5 px-4">العملية</th>
-                      <th class="py-2.5 px-4">التفاصيل</th>
+                      <th class="py-2.5 px-4">الحالة</th>
+                      <th class="py-2.5 px-4">التفاصيل / سبب الفشل</th>
                     </tr>
                   </thead>
                   <tbody id="auditLogBody" class="divide-y divide-slate-100"></tbody>
@@ -511,8 +555,8 @@ export const STAFF_VIEW_MARKUP = `
                       </svg>
                     </div>
                     <div>
-                      <h3 class="text-base font-extrabold text-se-dark-blue">إعدادات الربط السحابي مع Dropbox</h3>
-                      <p class="text-xs text-slate-500">أرشفة سحابية موثوقة لصور ومرفقات الفواتير مع تجديد التوكن تلقائياً كل ساعتين</p>
+                      <h3 class="text-base font-extrabold text-se-dark-blue">إعدادات الأرشفة السحابية</h3>
+                      <p class="text-xs text-slate-500">أرشفة سحابية آمنة لصور ومرفقات الفواتير عبر الخادم المحلي دون كشف المفاتيح في المتصفح</p>
                     </div>
                   </div>
                   <span id="odStatusBadge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-100 text-amber-800">غير متصل</span>
@@ -525,33 +569,22 @@ export const STAFF_VIEW_MARKUP = `
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div class="sm:col-span-2">
-                    <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">المجلد الأساسي في Dropbox</label>
-                    <input type="text" id="odBaseFolder" value="/Apps/Invoice Tracker – Asset Receiving"
+                    <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">المجلد الأساسي للأرشفة السحابية</label>
+                    <input type="text" id="odBaseFolder" value="Asset"
                       class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 px-3.5 text-xs font-bold outline-none" dir="ltr" />
                   </div>
-                  <div>
-                    <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">Dropbox App Key (Client ID)</label>
-                    <input type="text" id="odClientId" value="s64g90otw4sob9j" placeholder="أدخل App Key من لوحة مطوري Dropbox"
-                      class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 px-3.5 text-xs font-mono outline-none" dir="ltr" />
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">مسار الربط المحلي (Local Server Proxy)</label>
+                    <input type="text" id="odClientId" value="Local Cloud Proxy (Secure Server)" readonly
+                      class="w-full rounded-xl border border-slate-200 bg-slate-100 text-slate-500 py-2.5 px-3.5 text-xs font-mono outline-none" dir="ltr" />
                   </div>
-                  <div>
-                    <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">Dropbox App Secret</label>
-                    <input type="password" id="odAppSecret" placeholder="أدخل App Secret للتجديد التلقائي"
-                      class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 px-3.5 text-xs font-mono outline-none" dir="ltr" />
-                  </div>
+                  <input type="hidden" id="odAppSecret" value="" />
+                  <input type="hidden" id="odRefreshToken" value="" />
                   <div class="sm:col-span-2">
                     <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">
-                      Dropbox Refresh Token (دائم — لتجديد التوكن تلقائياً على كل الأجهزة)
+                      مفتاح الربط السحابي (يُحفظ في الخادم المحلي فقط)
                     </label>
-                    <input type="password" id="odRefreshToken" placeholder="أدخل Refresh Token الدائم (يُحفظ بأمان في Firebase)"
-                      class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 px-3.5 text-xs font-mono outline-none" dir="ltr" />
-                  </div>
-                  <div class="sm:col-span-2">
-                    <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">
-                      Dropbox Access Token
-                      <span class="text-[11px] font-semibold text-slate-400">(يتجدد تلقائياً كل ساعتين عبر مجدول الخلفية، أو يمكن إدخاله يدوياً)</span>
-                    </label>
-                    <input type="password" id="odAccessToken" placeholder="sl.xxxxxxxxxxxxxxxxxxxx (يتحدث تلقائياً)"
+                    <input type="password" id="odAccessToken" placeholder="أدخل مفتاح الربط السحابي (لا يُخزن في المتصفح)"
                       class="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 px-3.5 text-xs font-mono outline-none" dir="ltr" />
                     <p id="odTokenExpiryHint" class="text-[11px] font-bold text-slate-500 mt-1"></p>
                   </div>
@@ -561,19 +594,19 @@ export const STAFF_VIEW_MARKUP = `
                 <div class="flex flex-wrap gap-2.5 pt-2">
                   <button type="button" id="dropboxSaveBtn" onclick="saveDropboxConfig()" class="px-4 py-2.5 rounded-xl bg-se-dark-blue hover:bg-se-blue text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
                     <i data-lucide="save" class="w-4 h-4"></i>
-                    <span>حفظ الإعدادات في Firebase</span>
+                    <span>حفظ الإعدادات</span>
                   </button>
                   <button type="button" onclick="testDropboxConnection()" class="px-4 py-2.5 rounded-xl bg-se-light-blue hover:bg-se-mid-blue text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
                     <i data-lucide="plug" class="w-4 h-4"></i>
-                    <span>تجديد التوكن وفحص الاتصال</span>
+                    <span>فحص الاتصال السحابي</span>
                   </button>
                   <button type="button" onclick="syncAllPhotosToDropbox()" class="px-4 py-2.5 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
                     <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                    <span>مزامنة شاملة من المنصة إلى Dropbox</span>
+                    <span>مزامنة شاملة عبر الخادم المحلي</span>
                   </button>
                 </div>
                 <p class="text-[11px] text-slate-500 font-medium">
-                  يقوم بنقل كافة المقاولين وأوامر العمل وإنشاء مجلداتها وبطاقاتها الرسمية ورفع جميع الصور المرفقة تلقائياً إلى Dropbox.
+                  يقوم برفع كافة المرفقات والصور والبطاقات مباشرة عبر الخادم المحلي مع إعادة المحاولة تلقائياً عند انقطاع الاتصال.
                 </p>
 
                 <!-- Live Progress Bar for Sync -->
@@ -581,7 +614,7 @@ export const STAFF_VIEW_MARKUP = `
                   <div class="flex items-center justify-between text-xs font-extrabold text-se-dark-blue">
                     <span class="flex items-center gap-1.5">
                       <span class="w-2 h-2 rounded-full bg-se-mid-blue animate-pulse"></span>
-                      <span id="dropboxSyncProgressTitle">جاري مزامنة كافة المقاولين وأوامر العمل إلى Dropbox...</span>
+                      <span id="dropboxSyncProgressTitle">جاري مزامنة كافة المقاولين وأوامر العمل إلى الأرشفة السحابية...</span>
                     </span>
                     <span id="dropboxSyncProgressText" class="text-se-mid-blue font-mono">0 / 0 (0%)</span>
                   </div>
@@ -593,15 +626,12 @@ export const STAFF_VIEW_MARKUP = `
                 <!-- Sync Result Box -->
                 <div id="dropboxSyncResultBox" class="hidden rounded-xl border p-4 space-y-3"></div>
 
-                <!-- Setup Guide -->
-                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs space-y-2">
-                  <h4 class="font-extrabold text-se-dark-blue">خطوات الحصول على بيانات الربط من Dropbox App Console:</h4>
-                  <ol class="list-decimal list-inside space-y-1 text-slate-600 leading-relaxed">
-                    <li>ادخل إلى <span class="font-mono font-bold text-se-dark-blue">dropbox.com/developers/apps</span> وأنشئ تطبيقاً من نوع <b>Scoped Access</b>.</li>
-                    <li>من تبويب <b>Permissions</b> فعّل الصلاحيات التالية: <span class="font-mono text-se-dark-blue">files.content.write, files.content.read, account_info.read</span>.</li>
-                    <li>من تبويب <b>Settings</b> انسخ <b>App key</b> و <b>App secret</b> والصقهما في الحقول أعلاه.</li>
-                    <li>احصل على <b>Refresh Token</b> دائم (عبر رابط OAuth أو أمر Token مع refresh_token)، والصقه لتفعيل التجديد التلقائي الدائم كل ساعتين.</li>
-                  </ol>
+                <!-- Security & Persistence Note -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs space-y-1.5">
+                  <h4 class="font-extrabold text-se-dark-blue">آلية الحفظ والربط التلقائي:</h4>
+                  <p class="text-slate-600 leading-relaxed">
+                    يتم حفظ مفتاح الربط السحابي بشكل مخفي وآمن في قاعدة بيانات الخادم المحلي، وتتصل المنصة به تلقائياً عند كل تشغيل إلى أن يتم تغييره من هذه الصفحة.
+                  </p>
                 </div>
               </div>
 
@@ -610,7 +640,7 @@ export const STAFF_VIEW_MARKUP = `
                 <div>
                   <h3 class="text-base font-extrabold text-se-dark-blue mb-1 flex items-center gap-2">
                     <i data-lucide="folder-tree" class="w-5 h-5 text-se-mid-blue"></i>
-                    شجرة مجلدات Dropbox التلقائية
+                    شجرة المجلدات السحابية التلقائية
                   </h3>
                   <p class="text-xs text-slate-500 mb-4">تنظيم تلقائي فوري: المجلد الأساسي ← اسم المقاول ← رقم أمر العمل</p>
                   <div id="odFolderTreePreview" class="bg-se-extra-dark-blue text-se-green rounded-2xl p-4 font-mono text-xs space-y-1.5 overflow-y-auto max-h-80" dir="ltr"></div>

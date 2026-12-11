@@ -188,168 +188,109 @@ export const LOGIN_VIEW_MARKUP = `
         </svg>
       </div>
 
-      <div class="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border border-white/20 animate-fade-up">
+      <div class="relative z-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 bg-white/95 backdrop-blur-2xl rounded-[2.25rem] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.75)] overflow-hidden border border-white/25 ring-1 ring-white/20 animate-fade-up">
 
-        <!-- Right Visual Identity Panel -->
-        <div class="login-brand-panel lg:col-span-5 power-grid-bg text-white p-7 sm:p-10 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-l border-white/10">
-          <!-- Background Grid Dot Pattern -->
-          <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: radial-gradient(#00c2ff 1.2px, transparent 1.2px); background-size: 22px 22px;"></div>
-
-          <!-- Electrical Power Transmission Towers & Flowing Electric Network Lines -->
-          <svg viewBox="0 0 500 240" preserveAspectRatio="xMidYMax slice" class="absolute bottom-0 left-0 w-full h-64 pointer-events-none z-0 overflow-hidden" fill="none">
-            <defs>
-              <linearGradient id="towerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#00c2ff" stop-opacity="0.75"/>
-                <stop offset="100%" stop-color="#0044aa" stop-opacity="0.15"/>
-              </linearGradient>
-              <linearGradient id="streamGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#0033aa" stop-opacity="0"/>
-                <stop offset="40%" stop-color="#00aaff" stop-opacity="0.85"/>
-                <stop offset="70%" stop-color="#00ffcc" stop-opacity="1"/>
-                <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-              </linearGradient>
-              <linearGradient id="streamGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#0055ff" stop-opacity="0"/>
-                <stop offset="50%" stop-color="#00d2ff" stop-opacity="0.95"/>
-                <stop offset="100%" stop-color="#00ff86" stop-opacity="0"/>
-              </linearGradient>
-            </defs>
-
-            <!-- Distant City Skyline Silhouette -->
-            <path d="M120 200 L120 185 L135 185 L135 175 L145 175 L145 190 L160 190 L160 165 L170 160 L180 165 L180 195 L210 195 L210 170 L225 170 L225 185 L245 185 L245 155 L255 150 L265 155 L265 195 L320 195 L320 180 L335 180 L335 190 L360 190 L360 175 L375 175 L375 200 Z" fill="#03112c" opacity="0.85"/>
-
-            <!-- High-Voltage Electric Transmission Tower 1 (Main Tower) -->
-            <g stroke="url(#towerGrad)" stroke-width="1.3" opacity="0.75">
-              <line x1="25" y1="230" x2="42" y2="125"/>
-              <line x1="65" y1="230" x2="48" y2="125"/>
-              <line x1="42" y1="125" x2="45" y2="70"/>
-              <line x1="48" y1="125" x2="45" y2="70"/>
-              <line x1="28" y1="85" x2="62" y2="85"/>
-              <line x1="20" y1="105" x2="70" y2="105"/>
-              <line x1="24" y1="125" x2="66" y2="125"/>
-              <line x1="29" y1="210" x2="61" y2="190"/>
-              <line x1="61" y1="210" x2="29" y2="190"/>
-              <line x1="33" y1="190" x2="57" y2="170"/>
-              <line x1="57" y1="190" x2="33" y2="170"/>
-              <line x1="37" y1="170" x2="53" y2="150"/>
-              <line x1="53" y1="170" x2="37" y2="150"/>
-              <line x1="40" y1="150" x2="50" y2="135"/>
-              <line x1="50" y1="150" x2="40" y2="135"/>
-              <!-- Insulators -->
-              <line x1="28" y1="85" x2="28" y2="92" stroke-width="1.8" stroke="#00ffff"/>
-              <line x1="62" y1="85" x2="62" y2="92" stroke-width="1.8" stroke="#00ffff"/>
-              <line x1="20" y1="105" x2="20" y2="112" stroke-width="1.8" stroke="#00ffff"/>
-              <line x1="70" y1="105" x2="70" y2="112" stroke-width="1.8" stroke="#00ffff"/>
-            </g>
-
-            <!-- Second Background Tower -->
-            <g stroke="url(#towerGrad)" stroke-width="1.0" opacity="0.45" transform="translate(70, 52) scale(0.65)">
-              <line x1="25" y1="230" x2="42" y2="125"/>
-              <line x1="65" y1="230" x2="48" y2="125"/>
-              <line x1="42" y1="125" x2="45" y2="70"/>
-              <line x1="48" y1="125" x2="45" y2="70"/>
-              <line x1="28" y1="85" x2="62" y2="85"/>
-              <line x1="20" y1="105" x2="70" y2="105"/>
-              <line x1="24" y1="125" x2="66" y2="125"/>
-              <line x1="29" y1="210" x2="61" y2="190"/>
-              <line x1="61" y1="210" x2="29" y2="190"/>
-              <line x1="33" y1="190" x2="57" y2="170"/>
-              <line x1="57" y1="190" x2="33" y2="170"/>
-            </g>
-
-            <!-- Overhead Catenary Power Transmission Lines -->
-            <path d="M28 92 Q75 125 125 132" stroke="#00c2ff" stroke-width="1" opacity="0.5" fill="none"/>
-            <path d="M62 92 Q105 130 150 137" stroke="#00c2ff" stroke-width="1" opacity="0.5" fill="none"/>
-            <path d="M20 112 Q85 150 145 155" stroke="#00c2ff" stroke-width="1" opacity="0.4" fill="none"/>
-
-            <!-- Moving Neon Electric Power Grid Highway Curves -->
-            <path class="electric-flow-line-1" d="M0 220 Q90 215 170 185 T340 160 T500 170" stroke="url(#streamGrad1)" stroke-width="3" fill="none" filter="drop-shadow(0 0 10px #00d2ff)"/>
-            <path class="electric-flow-line-2" d="M0 230 Q110 225 210 195 T390 175 T500 185" stroke="url(#streamGrad2)" stroke-width="2.2" fill="none" filter="drop-shadow(0 0 12px #00ff86)"/>
-            <path class="electric-flow-line-3" d="M0 210 Q80 205 160 178 T330 152 T500 160" stroke="#00c2ff" stroke-width="1.2" fill="none" opacity="0.8"/>
-
-            <!-- Glowing Grid Nodes along line -->
-            <circle cx="170" cy="185" r="3" fill="#ffffff" filter="drop-shadow(0 0 8px #00ffcc)"/>
-            <circle cx="270" cy="170" r="3.5" fill="#ffffff" filter="drop-shadow(0 0 10px #00d2ff)"/>
-            <circle cx="370" cy="165" r="3" fill="#00ffcc" filter="drop-shadow(0 0 8px #00ff86)"/>
-            <circle cx="430" cy="178" r="2.5" fill="#ffffff" filter="drop-shadow(0 0 6px #00c2ff)"/>
-          </svg>
+        <!-- Right Visual Identity Panel (Saudi Energy Executive Showcase) -->
+        <div class="login-brand-panel lg:col-span-5 bg-[#00122E] text-white p-7 sm:p-10 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-l border-white/10">
+          <!-- Architectural Grid & Ambient Saudi Energy Aurora Orbs -->
+          <div class="absolute inset-0 opacity-[0.16] pointer-events-none" style="background-image: linear-gradient(to right, rgba(50,194,255,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(50,194,255,0.14) 1px, transparent 1px); background-size: 32px 32px;"></div>
+          <div class="absolute -top-24 -right-24 w-72 h-72 bg-[#0080FF]/35 rounded-full blur-[95px] pointer-events-none"></div>
+          <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-[#00FF86]/20 rounded-full blur-[95px] pointer-events-none"></div>
 
           <div class="relative z-10 space-y-6">
-            <!-- Platform Logo & Brand Lockup (Harmonized, Clean, Tight) -->
-            <div class="flex items-center gap-2">
-              <svg viewBox="0 0 100 100" class="w-11 h-11 filter drop-shadow-[0_0_16px_rgba(0,194,255,0.85)] shrink-0" fill="none">
-                <defs>
-                  <linearGradient id="panelLogoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                    <stop offset="0%" stop-color="#0055ff"/>
-                    <stop offset="55%" stop-color="#00c2ff"/>
-                    <stop offset="100%" stop-color="#38ef7d"/>
-                  </linearGradient>
-                  <linearGradient id="panelBoltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#ffffff"/>
-                    <stop offset="100%" stop-color="#00e5ff"/>
-                  </linearGradient>
-                </defs>
-                <path d="M50 8 L86 84 L68 84 L57 58 L43 58 L32 84 L14 84 Z" fill="url(#panelLogoGrad)"/>
-                <path d="M50 25 L61 50 L39 50 Z" fill="#040e24"/>
-                <path d="M53 36 L43 54 L52 54 L46 72 L61 50 L52 50 Z" fill="url(#panelBoltGrad)"/>
-              </svg>
-              <div class="leading-tight">
-                <div class="flex items-center gap-0.5 text-2xl font-black tracking-tight" dir="ltr">
-                  <span class="text-white">Asset</span><span class="text-[#00c2ff]">Flow</span>
+            <!-- Top Original AssetFlow SVG Logo Lockup -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <svg viewBox="0 0 100 100" class="w-11 h-11 filter drop-shadow-[0_0_16px_rgba(0,194,255,0.85)] shrink-0" fill="none">
+                  <defs>
+                    <linearGradient id="panelLogoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#0055ff"/>
+                      <stop offset="55%" stop-color="#00c2ff"/>
+                      <stop offset="100%" stop-color="#38ef7d"/>
+                    </linearGradient>
+                    <linearGradient id="panelBoltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#ffffff"/>
+                      <stop offset="100%" stop-color="#00e5ff"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M50 8 L86 84 L68 84 L57 58 L43 58 L32 84 L14 84 Z" fill="url(#panelLogoGrad)"/>
+                  <path d="M50 25 L61 50 L39 50 Z" fill="#040e24"/>
+                  <path d="M53 36 L43 54 L52 54 L46 72 L61 50 L52 50 Z" fill="url(#panelBoltGrad)"/>
+                </svg>
+                <div class="leading-tight">
+                  <div class="flex items-center gap-0.5 text-2xl font-black tracking-tight" dir="ltr">
+                    <span class="text-white">Asset</span><span class="text-[#32C2FF]">Flow</span>
+                  </div>
+                  <div class="text-[11px] text-slate-300 font-semibold">منظومة إدارة الأصول والفواتير</div>
                 </div>
-                <div class="text-[11px] text-slate-300 font-semibold mt-0.5">منظومة إدارة الأصول والفواتير</div>
               </div>
+              <span class="px-3 py-1 rounded-full bg-[#0080FF]/20 border border-[#32C2FF]/35 text-[10px] font-bold text-[#32C2FF] tracking-wide">SAUDI ENERGY</span>
             </div>
 
             <!-- Main Headline -->
-            <h2 class="text-2xl sm:text-3xl font-black text-white leading-tight">
-              من استلام الأصل إلى
-              <br/>
-              <span class="text-[#00c2ff]">اعتماد الفاتورة..</span>
-              <br/>
-              رحلة عمل موثوقة
-              <br/>
-              في منصة واحدة
-            </h2>
+            <div class="login-brand-headline space-y-2">
+              <h2 class="text-2xl sm:text-[1.85rem] font-black text-white leading-[1.35]">
+                من استلام الأصل إلى
+                <span class="bg-gradient-to-l from-[#00FF86] via-[#32C2FF] to-[#80C0FF] bg-clip-text text-transparent">اعتماد الفاتورة</span>..
+                <br/>
+                تحكم كامل في منصة واحدة
+              </h2>
+            </div>
 
-            <!-- 3 Feature Cards matching reference image -->
-            <div class="space-y-3">
-              <div class="flex items-center gap-4 bg-[#0a1b38]/75 border border-[#00c2ff]/30 rounded-2xl p-4 backdrop-blur-md shadow-lg shadow-black/20 hover:border-[#00c2ff]/50 transition">
-                <div class="w-12 h-12 rounded-2xl bg-[#00c2ff]/10 border border-[#00c2ff]/35 text-[#00c2ff] flex items-center justify-center shrink-0 shadow-inner">
-                  <i data-lucide="bell" class="w-5 h-5"></i>
+            <!-- Exclusive Mini Telemetry Strip -->
+            <div class="grid grid-cols-3 gap-2.5 pt-1">
+              <div class="rounded-2xl bg-white/[0.05] border border-white/10 p-3 text-center backdrop-blur-md">
+                <div class="text-base font-black text-[#00FF86] font-mono">99.9%</div>
+                <div class="text-[10px] text-slate-300 font-semibold mt-0.5">دقة التوثيق</div>
+              </div>
+              <div class="rounded-2xl bg-white/[0.05] border border-white/10 p-3 text-center backdrop-blur-md">
+                <div class="text-base font-black text-[#32C2FF] font-mono">SLA</div>
+                <div class="text-[10px] text-slate-300 font-semibold mt-0.5">تتبع فوري</div>
+              </div>
+              <div class="rounded-2xl bg-white/[0.05] border border-white/10 p-3 text-center backdrop-blur-md">
+                <div class="text-base font-black text-white font-mono">24/7</div>
+                <div class="text-[10px] text-slate-300 font-semibold mt-0.5">ربط سحابي</div>
+              </div>
+            </div>
+
+            <!-- 3 Sleek Feature Cards -->
+            <div class="login-brand-features space-y-2.5 pt-1">
+              <div class="flex items-center gap-3.5 bg-white/[0.05] border border-white/10 rounded-2xl p-3.5 backdrop-blur-md hover:border-[#32C2FF]/50 hover:bg-white/[0.08] transition">
+                <div class="w-10 h-10 rounded-xl bg-[#0080FF]/20 border border-[#32C2FF]/35 text-[#32C2FF] flex items-center justify-center shrink-0">
+                  <i data-lucide="bell" class="w-4 h-4"></i>
                 </div>
                 <div class="text-right">
-                  <h4 class="text-sm font-extrabold text-white">متابعة وتنبيهات استباقية</h4>
-                  <p class="text-[11px] text-slate-300/80 mt-1 leading-relaxed">مساحة مستقلة لكل مقاول مع تنبيهات استباقية لمواعيد الاستحقاق والمهام</p>
+                  <h4 class="text-xs font-extrabold text-white">متابعة وتنبيهات استباقية</h4>
+                  <p class="text-[11px] text-slate-300/85 mt-0.5 leading-relaxed">مساحة مستقلة لكل مقاول مع تنبيهات ذكية لمواعيد الاستحقاق</p>
                 </div>
               </div>
 
-              <div class="flex items-center gap-4 bg-[#0a1b38]/75 border border-[#00c2ff]/30 rounded-2xl p-4 backdrop-blur-md shadow-lg shadow-black/20 hover:border-[#00c2ff]/50 transition">
-                <div class="w-12 h-12 rounded-2xl bg-[#00c2ff]/10 border border-[#00c2ff]/35 text-[#00c2ff] flex items-center justify-center shrink-0 shadow-inner">
-                  <i data-lucide="file-text" class="w-5 h-5"></i>
+              <div class="flex items-center gap-3.5 bg-white/[0.05] border border-white/10 rounded-2xl p-3.5 backdrop-blur-md hover:border-[#00FF86]/50 hover:bg-white/[0.08] transition">
+                <div class="w-10 h-10 rounded-xl bg-[#00FF86]/15 border border-[#00FF86]/35 text-[#00FF86] flex items-center justify-center shrink-0">
+                  <i data-lucide="file-check-2" class="w-4 h-4"></i>
                 </div>
                 <div class="text-right">
-                  <h4 class="text-sm font-extrabold text-white">توثيق رقمي متكامل</h4>
-                  <p class="text-[11px] text-slate-300/80 mt-1 leading-relaxed">رفع وتوثيق الفواتير والصور والمستندات بأعلى معايير الأمان والجودة</p>
+                  <h4 class="text-xs font-extrabold text-white">توثيق رقمي متكامل</h4>
+                  <p class="text-[11px] text-slate-300/85 mt-0.5 leading-relaxed">رفع واعتماد الفواتير والمرفقات بأعلى معايير الأمان والجودة</p>
                 </div>
               </div>
 
-              <div class="flex items-center gap-4 bg-[#0a1b38]/75 border border-[#00c2ff]/30 rounded-2xl p-4 backdrop-blur-md shadow-lg shadow-black/20 hover:border-[#00c2ff]/50 transition">
-                <div class="w-12 h-12 rounded-2xl bg-[#00c2ff]/10 border border-[#00c2ff]/35 text-[#00c2ff] flex items-center justify-center shrink-0 shadow-inner">
-                  <i data-lucide="trending-up" class="w-5 h-5"></i>
+              <div class="flex items-center gap-3.5 bg-white/[0.05] border border-white/10 rounded-2xl p-3.5 backdrop-blur-md hover:border-[#32C2FF]/50 hover:bg-white/[0.08] transition">
+                <div class="w-10 h-10 rounded-xl bg-[#32C2FF]/15 border border-[#32C2FF]/35 text-[#32C2FF] flex items-center justify-center shrink-0">
+                  <i data-lucide="trending-up" class="w-4 h-4"></i>
                 </div>
                 <div class="text-right">
-                  <h4 class="text-sm font-extrabold text-[#00c2ff]">تقارير ومؤشرات ذكية</h4>
-                  <p class="text-[11px] text-slate-300/80 mt-1 leading-relaxed">تقارير تفصيلية ومؤشرات أداء فورية لمساعدة اتخاذ القرار بشكل أسرع</p>
+                  <h4 class="text-xs font-extrabold text-white">تقارير ومؤشرات ذكية</h4>
+                  <p class="text-[11px] text-slate-300/85 mt-0.5 leading-relaxed">لوحة تحكم تنفيذية ومؤشرات أداء فورية لدعم اتخاذ القرار</p>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Bottom Copyright Bar matching image -->
-          <div class="relative z-10 pt-5 mt-6 border-t border-white/10 flex items-center justify-end text-xs text-slate-300/85 font-bold tracking-wider" dir="ltr">
-            <span>Saudi Energy · 100889</span>
-            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#00c2ff] ml-1.5 inline"></i>
+          <!-- Bottom Copyright Bar -->
+          <div class="relative z-10 pt-4 mt-5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300 font-bold" dir="ltr">
+            <span class="inline-flex items-center gap-1.5 text-[#00FF86]"><span class="w-1.5 h-1.5 rounded-full bg-[#00FF86] animate-pulse"></span>ONLINE</span>
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#32C2FF]"></i>Saudi Energy · 100889</span>
           </div>
         </div>
 
@@ -437,7 +378,7 @@ export const LOGIN_VIEW_MARKUP = `
                 </button>
               </div>
 
-              <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-[#0c1e3d] hover:bg-[#142f5d] text-white font-extrabold text-sm shadow-lg shadow-se-dark-blue/20 transition flex items-center justify-center gap-2 mt-2">
+              <button type="submit" class="se-cta-shimmer w-full py-3.5 px-6 rounded-xl bg-gradient-to-l from-[#0080FF] via-[#0027B9] to-[#00183A] text-white font-extrabold text-sm shadow-lg shadow-se-dark-blue/25 transition flex items-center justify-center gap-2 mt-2">
                 <i data-lucide="shield-check" class="w-4 h-4"></i>
                 <span>تسجيل الدخول</span>
               </button>
@@ -474,7 +415,7 @@ export const LOGIN_VIEW_MARKUP = `
                 </div>
               </div>
 
-              <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-se-mid-blue hover:bg-se-blue text-white font-extrabold text-sm shadow-lg shadow-se-mid-blue/25 transition flex items-center justify-center gap-2 mt-2">
+              <button type="submit" class="se-cta-shimmer w-full py-3.5 px-6 rounded-xl bg-gradient-to-l from-[#00B476] via-[#0080FF] to-[#0027B9] text-white font-extrabold text-sm shadow-lg shadow-se-mid-blue/25 transition flex items-center justify-center gap-2 mt-2">
                 <i data-lucide="log-in" class="w-4 h-4"></i>
                 <span>دخول إلى بوابة المقاول</span>
               </button>
@@ -495,7 +436,7 @@ export const CONTRACTOR_VIEW_MARKUP = `
     <!-- ==================== 2. CONTRACTOR PORTAL VIEW ==================== -->
     <section id="contractorView" class="hidden min-h-screen flex flex-col bg-slatebg">
       <!-- Top Bar -->
-      <header class="bg-se-dark-blue text-white shadow-md sticky top-0 z-30">
+      <header class="se-sidebar-gradient text-white shadow-lg border-b border-white/10 sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-se-mid-blue flex items-center justify-center shadow">
@@ -519,6 +460,35 @@ export const CONTRACTOR_VIEW_MARKUP = `
       <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
         <!-- Contractor Personal KPIs -->
         <div id="contractorKpiGrid" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4"></div>
+
+        <!-- Contractor KPI Drill-Down Details Panel -->
+        <div id="contractorKpiDrilldown" class="hidden bg-white rounded-2xl shadow-md border-2 border-se-mid-blue/30 overflow-hidden">
+          <div class="p-4 bg-se-dark-blue text-white flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="list-filter" class="w-4 h-4 text-se-light-blue"></i>
+              <div>
+                <h3 id="contractorDrilldownTitle" class="text-sm font-extrabold">تفاصيل الكرت</h3>
+                <p id="contractorDrilldownSub" class="text-[11px] text-slate-300"></p>
+              </div>
+            </div>
+            <button type="button" onclick="closeContractorKpiDrilldown()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">إغلاق ✕</button>
+          </div>
+          <div class="overflow-x-auto max-h-80">
+            <table class="w-full text-xs text-right">
+              <thead class="bg-slate-100 text-slate-700 font-extrabold sticky top-0">
+                <tr>
+                  <th class="py-2.5 px-3">رقم أمر العمل</th>
+                  <th class="py-2.5 px-3">تاريخ الفاتورة</th>
+                  <th class="py-2.5 px-3">نوع العمل</th>
+                  <th class="py-2.5 px-3">وصف العمل</th>
+                  <th class="py-2.5 px-3">المكتب</th>
+                  <th class="py-2.5 px-3">الحالة والملاحظة</th>
+                </tr>
+              </thead>
+              <tbody id="contractorDrilldownBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
 
         <!-- Contractor Navigation Tabs -->
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl shadow-sm border border-slate-200">
@@ -549,6 +519,10 @@ export const CONTRACTOR_VIEW_MARKUP = `
               <option value="ملاحظات معلقة">ملاحظات معلقة</option>
               <option value="مرفوض">مرفوض (غير معتمد)</option>
             </select>
+            <button type="button" onclick="exportContractorExcel()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition whitespace-nowrap">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+              <span>تصدير إكسل (Excel)</span>
+            </button>
           </div>
 
           <div id="contractorTableScrollWrap" class="overflow-auto max-h-[65vh]">
@@ -622,8 +596,12 @@ export const CONTRACTOR_VIEW_MARKUP = `
               </div>
               <div>
                 <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">وصف العمل *</label>
-                <input type="text" id="cf_workDesc" list="workDescList" required placeholder="اختر أو اكتب وصف العمل..."
-                  class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-se-mid-blue py-2.5 px-3.5 text-sm font-semibold outline-none" />
+                <div class="flex gap-2">
+                  <input type="text" id="cf_workDesc" list="workDescList" required placeholder="اختر أو اكتب وصف العمل..."
+                    class="flex-1 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-se-mid-blue py-2.5 px-3.5 text-sm font-semibold outline-none" />
+                  <button type="button" onclick="promptAddCatalogItem('workDesc', 'cf_workDesc')" title="إضافة وصف عمل جديد للقائمة"
+                    class="px-3 py-2 rounded-xl bg-se-mid-blue/10 hover:bg-se-mid-blue text-se-mid-blue hover:text-white border border-se-mid-blue/30 text-xs font-extrabold whitespace-nowrap transition">+ إضافة</button>
+                </div>
                 <datalist id="workDescList"></datalist>
               </div>
               <div>
@@ -687,34 +665,31 @@ export const CONTRACTOR_VIEW_MARKUP = `
               </div>
             </div>
 
-            <!-- Multi-Photo Upload & Dropbox Zone -->
+            <!-- Single PDF Upload & Cloud Archive Zone -->
             <div class="border-2 border-dashed border-slate-300 hover:border-se-mid-blue rounded-2xl p-5 bg-slate-50/70 transition">
               <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div class="flex items-center gap-2.5">
                   <div class="w-10 h-10 rounded-xl bg-se-light-blue/20 text-se-mid-blue flex items-center justify-center">
-                    <i data-lucide="camera" class="w-5 h-5"></i>
+                    <i data-lucide="file-text" class="w-5 h-5"></i>
                   </div>
                   <div>
-                    <h3 class="text-sm font-extrabold text-se-dark-blue">إرفاق صور الأعمال والفاتورة (الأرشفة على Dropbox)</h3>
-                    <p class="text-xs text-slate-500">يتم ضغط الصور تلقائياً وأرشفتها داخل مجلد المقاول وأمر العمل على Dropbox</p>
+                    <h3 class="text-sm font-extrabold text-se-dark-blue">إرفاق ملف الأعمال والفاتورة (PDF)</h3>
+                    <p class="text-xs text-slate-500">يُسمح برفع ملف PDF واحد فقط لكل أمر عمل بحد أقصى 500 ميجابايت.</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-2">
-                  <label class="text-xs font-bold text-slate-600">تصنيف الصورة:</label>
+                  <label class="text-xs font-bold text-slate-600">تصنيف الملف:</label>
                   <select id="photoStageSelect" class="rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs font-bold outline-none">
-                    <option value="قبل التنفيذ">قبل التنفيذ</option>
-                    <option value="أثناء العمل">أثناء العمل</option>
-                    <option value="بعد التنفيذ">بعد التنفيذ</option>
-                    <option value="صورة الفاتورة">صورة الفاتورة</option>
+                    <option value="الفاتورة وصور التنفيذ قبل وبعد التنفيذ">الفاتورة وصور التنفيذ قبل وبعد التنفيذ</option>
                   </select>
                 </div>
               </div>
 
               <label for="cf_photoInput" class="flex flex-col items-center justify-center py-6 px-4 bg-white rounded-xl border border-slate-200 cursor-pointer hover:bg-se-light-blue/10 transition text-center">
                 <i data-lucide="cloud-upload" class="w-8 h-8 text-se-mid-blue mb-2"></i>
-                <span class="text-sm font-bold text-se-dark-blue">اضغط لاختيار الملفات (صور، PDF، بوربوينت) أو اسحبها هنا</span>
-                <span class="text-xs text-slate-400 mt-1">يدعم رفع الصور (JPG, PNG)، ملفات PDF، وعروض PowerPoint (PPT, PPTX)</span>
-                <input type="file" id="cf_photoInput" accept="image/*,.pdf,.ppt,.pptx,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple class="hidden" onchange="handlePhotoSelection(event)" />
+                <span class="text-sm font-bold text-se-dark-blue">اضغط لاختيار ملف PDF واحد فقط أو اسحبه هنا</span>
+                <span class="text-xs text-slate-400 mt-1">يدعم ملف PDF واحد فقط لكل أمر عمل (الحد الأقصى 500 ميجابايت) — لاستبدال الملف احذفه أولاً ثم أعد الرفع</span>
+                <input type="file" id="cf_photoInput" accept=".pdf,application/pdf" class="hidden" onchange="handlePhotoSelection(event)" />
               </label>
 
               <div id="pendingPhotosGrid" class="mt-4 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>

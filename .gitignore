@@ -8,5 +8,8 @@ coverage/
 !.env.example
 *service*.json
 firebase_backup/
+release/
+server-config.json
 .claude/
+*.zip
 

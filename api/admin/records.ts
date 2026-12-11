@@ -118,6 +118,29 @@ export default async function handler(req: Request, res: Response): Promise<void
       return;
     }
 
+    if (action === 'update-staff-password') {
+      const username = String(body.username || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      if (!validId.test(username) || password.length < 4 || password.length > 128) {
+        res.status(400).json({ error: 'كلمة المرور يجب أن تتكون من 4 خانات على الأقل.' });
+        return;
+      }
+      const profileRef = adminDb.collection('staff_users').doc(username);
+      const profileSnapshot = await profileRef.get();
+      if (!profileSnapshot.exists) {
+        res.status(404).json({ error: 'الموظف غير موجود.' });
+        return;
+      }
+      await adminDb.collection('auth_credentials').doc(credentialDocumentId('staff', username)).set({
+        type: 'staff',
+        username,
+        secret: await hashSecret(password),
+        updatedAt: new Date().toISOString(),
+      });
+      res.status(200).json({ ok: true });
+      return;
+    }
+
     if (action === 'update-staff-role') {
       const username = String(body.username || '').trim().toLowerCase();
       const role = body.role;
