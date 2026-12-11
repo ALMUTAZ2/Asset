@@ -16,6 +16,7 @@ export interface ServerConfigData {
 }
 
 const CONFIG_FILENAME = 'server-config.json';
+let runtimeConfigOverride: Partial<ServerConfigData> = {};
 
 /**
  * Resolve the directory where external config (.env, server-config.json) lives.
@@ -96,11 +97,23 @@ export function readServerConfig(): ServerConfigData {
   }
 
   return {
-    port: Number(fileData.port || process.env.PORT || 3001),
-    cloudApiBase: envApiBase || (fileData.cloudApiBase || '').trim() || DEFAULT_CLOUD_API_BASE,
-    cloudToken: envToken || (fileData.cloudToken || '').trim() || DEFAULT_CLOUD_TOKEN,
-    baseFolder: envBaseFolder || (fileData.baseFolder || '').trim() || DEFAULT_BASE_FOLDER,
-    connectedUser: (fileData.connectedUser || '').trim(),
+    port: Number(runtimeConfigOverride.port || fileData.port || process.env.PORT || 3001),
+    cloudApiBase:
+      (runtimeConfigOverride.cloudApiBase || '').trim() ||
+      envApiBase ||
+      (fileData.cloudApiBase || '').trim() ||
+      DEFAULT_CLOUD_API_BASE,
+    cloudToken:
+      (runtimeConfigOverride.cloudToken || '').trim() ||
+      envToken ||
+      (fileData.cloudToken || '').trim() ||
+      DEFAULT_CLOUD_TOKEN,
+    baseFolder:
+      (runtimeConfigOverride.baseFolder || '').trim() ||
+      envBaseFolder ||
+      (fileData.baseFolder || '').trim() ||
+      DEFAULT_BASE_FOLDER,
+    connectedUser: (runtimeConfigOverride.connectedUser ?? fileData.connectedUser ?? '').trim(),
     firebaseServiceAccountJson:
       envSa ||
       (typeof fileData.firebaseServiceAccountJson === 'string'
@@ -133,7 +146,16 @@ export function writeServerConfig(patch: Partial<ServerConfigData>): ServerConfi
     if (current.cloudToken) next.cloudToken = current.cloudToken;
   }
 
-  fs.writeFileSync(cfgPath, JSON.stringify(next, null, 2), 'utf8');
+  runtimeConfigOverride = {
+    ...runtimeConfigOverride,
+    ...next,
+  };
+
+  try {
+    fs.writeFileSync(cfgPath, JSON.stringify(next, null, 2), 'utf8');
+  } catch {
+    // Ignore on read-only serverless filesystems (e.g. Vercel)
+  }
   return readServerConfig();
 }
 
