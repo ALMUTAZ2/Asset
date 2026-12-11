@@ -587,8 +587,8 @@ export const CONTRACTOR_VIEW_MARKUP = `
               </div>
               <div>
                 <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">تاريخ الفاتورة *</label>
-                <input type="date" id="cf_invoiceDate" required
-                  class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-se-mid-blue py-2.5 px-3.5 text-sm font-semibold outline-none" />
+                <input type="date" id="cf_invoiceDate" required readonly tabindex="-1"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-100 text-slate-600 py-2.5 px-3.5 text-sm font-semibold outline-none pointer-events-none select-none cursor-not-allowed" />
               </div>
               <div>
                 <label class="block text-xs font-extrabold text-se-dark-blue mb-1.5">نوع العمل *</label>

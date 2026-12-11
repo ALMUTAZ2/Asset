@@ -1309,7 +1309,13 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
     }
     const invDate = $<HTMLInputElement>('cf_invoiceDate');
     const delDate = $<HTMLInputElement>('cf_deliveryDate');
-    if (invDate) invDate.value = todayISO();
+    if (invDate) {
+      const today = todayISO();
+      invDate.value = today;
+      invDate.min = today;
+      invDate.max = today;
+      invDate.readOnly = true;
+    }
     if (delDate) delDate.value = todayISO();
     $('duplicateWoAlert')?.classList.add('hidden');
     pendingPhotos = [];
@@ -1623,7 +1629,7 @@ export function initPlatformEngine(onFatalError?: (err: Error) => void): () => v
       wo,
       contractor: currentSession.name,
       consultant: $<HTMLSelectElement>('cf_consultant')?.value || CONSULTANTS[0],
-      invoiceDate: $<HTMLInputElement>('cf_invoiceDate')?.value || todayISO(),
+      invoiceDate: editId ? $<HTMLInputElement>('cf_invoiceDate')?.value || todayISO() : todayISO(),
       workType: $<HTMLSelectElement>('cf_workType')?.value || WORK_TYPES[0],
       workDesc: ($<HTMLInputElement>('cf_workDesc')?.value || '').trim(),
       equipType: $<HTMLSelectElement>('cf_equipType')?.value || EQUIP_TYPES[0],
